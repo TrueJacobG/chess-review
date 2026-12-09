@@ -88,7 +88,7 @@ describe("review store", () => {
     });
 
     expect(reviews.reviewedGames()).toEqual(
-      new Map([[game().uuid, { depth: 18, analyzedAt }]]),
+      new Map([[game().uuid, { depth: 18, analyzedAt, accuracy: review().accuracy }]]),
     );
   });
 });

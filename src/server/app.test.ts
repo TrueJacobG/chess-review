@@ -1,0 +1,150 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createGameStore } from "../db/gameStore.ts";
+import { openDb } from "../db/open.ts";
+import { createReviewStore } from "../db/reviewStore.ts";
+import type { Engine, EngineError } from "../engine/types.ts";
+import { err, ok } from "../result.ts";
+import { game } from "../testing/fixtures.ts";
+import { createApp } from "./app.ts";
+import { createEngineProvider } from "./engineProvider.ts";
+
+const pgn = '[Event "x"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0';
+const now = () => new Date("2026-12-09T20:00:00.000Z");
+
+const steadyEngine: Engine = {
+  name: "Fake 1",
+  analyze: async () =>
+    ok({
+      lines: [{ multipv: 1, depth: 18, score: { kind: "cp", value: 0 }, pv: ["e2e4"] }],
+    }),
+  close: () => {},
+};
+
+const build = (options: { engine?: EngineError; syncError?: "not-found" } = {}) => {
+  const db = openDb(":memory:");
+  const games = createGameStore(db);
+  games.saveMonth(
+    "player",
+    "2023-11",
+    [game({ pgn }), game({ uuid: "newer", playedAt: "2024-02-01T00:00:00.000Z", pgn })],
+    now(),
+  );
+  const engine = createEngineProvider(async () =>
+    options.engine ? err(options.engine) : ok(steadyEngine),
+  );
+  const app = createApp({
+    username: "Player",
+    games,
+    reviews: createReviewStore(db),
+    engine,
+    depth: 18,
+    now,
+    sync: async () =>
+      options.syncError
+        ? err(options.syncError)
+        : ok({ monthsFetched: 2, gamesStored: 5, gamesSkipped: 1 }),
+  });
+  return app;
+};
+
+describe("api", () => {
+  let app: ReturnType<typeof build>;
+
+  beforeEach(() => {
+    app = build();
+  });
+  afterEach(() => app.close());
+
+  it("lists games newest first with the player's view", async () => {
+    const response = await app.inject({ method: "GET", url: "/api/games" });
+
+    const body = response.json();
+    expect(response.statusCode).toBe(200);
+    expect(body.username).toBe("Player");
+    expect(body.games.map((g: { uuid: string }) => g.uuid)).toEqual([
+      "newer",
+      game().uuid,
+    ]);
+    expect(body.games[0]).toMatchObject({
+      color: "w",
+      opponent: "Opponent",
+      analyzed: false,
+    });
+  });
+
+  it("returns a game without a review before analysis", async () => {
+    const response = await app.inject({
+      method: "GET",
+      url: `/api/games/${game().uuid}`,
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({ game: { uuid: game().uuid }, review: null });
+  });
+
+  it("answers 404 problem details for an unknown game", async () => {
+    const response = await app.inject({ method: "GET", url: "/api/games/nope" });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.headers["content-type"]).toContain("application/problem+json");
+    expect(response.json()).toMatchObject({ type: "urn:chess-review:game-not-found" });
+  });
+
+  it("analyzes a game and then serves the stored review", async () => {
+    const analyzed = await app.inject({
+      method: "POST",
+      url: `/api/games/${game().uuid}/analyze`,
+    });
+    const fetched = await app.inject({ method: "GET", url: `/api/games/${game().uuid}` });
+
+    expect(analyzed.statusCode).toBe(200);
+    expect(analyzed.json().review).toMatchObject({ engine: "Fake 1", depth: 18 });
+    expect(fetched.json().review.moves).toHaveLength(7);
+    const listed = await app.inject({ method: "GET", url: "/api/games" });
+    expect(
+      listed.json().games.find((g: { uuid: string }) => g.uuid === game().uuid),
+    ).toMatchObject({
+      analyzed: true,
+    });
+  });
+
+  it("answers 404 when analyzing an unknown game", async () => {
+    const response = await app.inject({ method: "POST", url: "/api/games/nope/analyze" });
+
+    expect(response.statusCode).toBe(404);
+  });
+
+  it("returns the sync summary", async () => {
+    const response = await app.inject({ method: "POST", url: "/api/sync" });
+
+    expect(response.json()).toEqual({
+      monthsFetched: 2,
+      gamesStored: 5,
+      gamesSkipped: 1,
+    });
+  });
+});
+
+describe("api failures", () => {
+  it("reports a missing Stockfish as 503", async () => {
+    const app = build({ engine: "not-found" });
+
+    const response = await app.inject({
+      method: "POST",
+      url: `/api/games/${game().uuid}/analyze`,
+    });
+
+    expect(response.statusCode).toBe(503);
+    expect(response.json()).toMatchObject({ type: "urn:chess-review:engine-missing" });
+    await app.close();
+  });
+
+  it("maps an unknown chess.com user to 404 on sync", async () => {
+    const app = build({ syncError: "not-found" });
+
+    const response = await app.inject({ method: "POST", url: "/api/sync" });
+
+    expect(response.statusCode).toBe(404);
+    await app.close();
+  });
+});
