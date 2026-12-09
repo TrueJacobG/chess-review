@@ -1,7 +1,29 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
-  "files": { "includes": ["src/**", "*.ts", "*.json", "!drizzle", "!node_modules"] },
-  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 90 },
-  "linter": { "enabled": true, "rules": { "preset": "recommended" } },
-  "assist": { "actions": { "source": { "organizeImports": "on" } } }
+  "files": {
+    "includes": ["src/**", "*.ts", "*.json", "!drizzle", "!node_modules"]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 90
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended"
+    }
+  },
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  }
 }

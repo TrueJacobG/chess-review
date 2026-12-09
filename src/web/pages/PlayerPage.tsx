@@ -2,6 +2,15 @@ import { useDeferredValue, useEffect, useRef } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { type GameSummary, gamesQuerySchema, timeClasses } from "../../shared/api.ts";
 import type { GamesFilter } from "../api.ts";
+import {
+  Button,
+  buttonClass,
+  Chip,
+  cx,
+  inputClass,
+  Shell,
+  type Tone,
+} from "../components/ui.tsx";
 import { paths } from "../paths.ts";
 import {
   describeError,
@@ -12,49 +21,80 @@ import {
 } from "../queries.ts";
 import { t } from "../strings.ts";
 
-const RESULTS = { win: t.win, loss: t.loss, draw: t.draw };
 const BATCH_SIZE = 10;
-const ANALYSIS_STATES = {
-  queued: t.queuedShort,
-  running: t.runningShort,
-  failed: t.failedShort,
-};
-
-const analysisText = (game: GameSummary) => {
-  if (game.analysis) return ANALYSIS_STATES[game.analysis];
-  return game.analyzed ? t.analyzed : t.notAnalyzed;
-};
 const filterSchema = gamesQuerySchema.omit({ offset: true, limit: true });
-
-const signed = (value: number) => (value > 0 ? `+${value}` : String(value));
-
 const timeClassNames: Record<string, string> = t.timeClassNames;
 const timeClassName = (timeClass: string) => timeClassNames[timeClass] ?? timeClass;
+const signed = (value: number) => (value > 0 ? `+${value}` : String(value));
 
-const GameRow = ({ game, username }: { game: GameSummary; username: string }) => (
-  <tr data-testid={`game-${game.uuid}`}>
-    <td>
-      <Link to={paths.game(username, game.uuid)} data-testid={`open-${game.uuid}`}>
-        {game.playedAt.slice(0, 10)}
+const STATUS: Record<NonNullable<GameSummary["analysis"]>, [string, Tone]> = {
+  queued: [t.queuedShort, "neutral"],
+  running: [t.runningShort, "accent"],
+  failed: [t.failedShort, "loss"],
+};
+
+const statusOf = (game: GameSummary): [string, Tone] => {
+  if (game.analysis) return STATUS[game.analysis];
+  return game.analyzed ? [t.analyzed, "best"] : [t.notAnalyzed, "neutral"];
+};
+
+const ROW =
+  "grid grid-cols-[5.5rem_minmax(0,1fr)_4rem_5.5rem_7rem] items-center gap-3 px-4 md:grid-cols-[5.5rem_minmax(0,1fr)_4rem_5.5rem_minmax(0,1fr)_4rem_7rem]";
+
+const GameRow = ({ game, username }: { game: GameSummary; username: string }) => {
+  const [status, tone] = statusOf(game);
+  return (
+    <li data-testid={`game-${game.uuid}`}>
+      <Link
+        to={paths.game(username, game.uuid)}
+        data-testid={`open-${game.uuid}`}
+        className={cx(ROW, "py-3 text-sm transition-colors hover:bg-subtle")}
+      >
+        <span className="flex flex-col">
+          <span className="tabular-nums">{game.playedAt.slice(0, 10)}</span>
+          <span className="text-xs text-muted">{timeClassName(game.timeClass)}</span>
+        </span>
+        <span className="flex min-w-0 items-center gap-2">
+          <span
+            className={cx(
+              "size-2.5 shrink-0 rounded-full border border-zinc-400",
+              game.color === "w" ? "bg-white" : "bg-zinc-900",
+            )}
+            title={game.color === "w" ? t.white : t.black}
+          />
+          <span className="sr-only">{game.color === "w" ? t.white : t.black}</span>
+          <span className="truncate font-medium">{game.opponent}</span>
+          <span className="text-muted tabular-nums">({game.opponentRating})</span>
+        </span>
+        <span>
+          <Chip tone={game.result}>{t.results[game.result]}</Chip>
+        </span>
+        <span className="tabular-nums">
+          {game.rating}
+          {game.ratingChange !== null && (
+            <span
+              className={cx(
+                "ml-1 text-xs",
+                game.ratingChange > 0 && "text-win",
+                game.ratingChange < 0 && "text-loss",
+                game.ratingChange === 0 && "text-muted",
+              )}
+            >
+              {signed(game.ratingChange)}
+            </span>
+          )}
+        </span>
+        <span className="hidden truncate text-muted md:block">{game.opening}</span>
+        <span className="hidden tabular-nums md:block">{game.accuracy.mine ?? "-"}</span>
+        <span className="justify-self-end">
+          <Chip tone={tone} data-testid={`status-${game.uuid}`}>
+            {status}
+          </Chip>
+        </span>
       </Link>
-    </td>
-    <td>{timeClassName(game.timeClass)}</td>
-    <td>
-      {game.opponent} ({game.opponentRating})
-    </td>
-    <td>{game.color === "w" ? t.white : t.black}</td>
-    <td className={`result-${game.result}`}>{RESULTS[game.result]}</td>
-    <td>
-      {game.rating}
-      {game.ratingChange !== null && (
-        <span className="muted"> {signed(game.ratingChange)}</span>
-      )}
-    </td>
-    <td>{game.opening}</td>
-    <td>{game.accuracy.mine ?? "-"}</td>
-    <td data-testid={`status-${game.uuid}`}>{analysisText(game)}</td>
-  </tr>
-);
+    </li>
+  );
+};
 
 const LoadMore = ({ onVisible, busy }: { onVisible: () => void; busy: boolean }) => {
   const ref = useRef<HTMLButtonElement>(null);
@@ -78,6 +118,7 @@ const LoadMore = ({ onVisible, busy }: { onVisible: () => void; busy: boolean })
       data-testid="load-more"
       disabled={busy}
       onClick={onVisible}
+      className={cx(buttonClass("ghost"), "mt-4 w-full")}
     >
       {busy ? t.loading : t.loadMore}
     </button>
@@ -93,12 +134,13 @@ type SelectProps = {
 };
 
 const FilterSelect = ({ name, label, options, value, onChange }: SelectProps) => (
-  <label>
-    <span>{label}</span>
+  <label className="flex flex-col gap-1 text-xs text-muted">
+    {label}
     <select
       data-testid={`filter-${name}`}
       value={value ?? ""}
       onChange={(event) => onChange(name, event.target.value)}
+      className={inputClass}
     >
       <option value="">{t.filterAny}</option>
       {options.map(([optionValue, text]) => (
@@ -117,7 +159,7 @@ const Filters = ({
   filter: GamesFilter;
   onChange: (name: keyof GamesFilter, value: string) => void;
 }) => (
-  <div className="filters">
+  <div className="mb-4 flex flex-wrap items-end gap-3">
     <FilterSelect
       name="timeClass"
       label={t.filterTimeClass}
@@ -156,70 +198,67 @@ const Filters = ({
         ["no", t.notAnalyzed],
       ]}
     />
-    <label>
-      <span>{t.filterOpponent}</span>
+    <label className="flex flex-1 flex-col gap-1 text-xs text-muted">
+      {t.filterOpponent}
       <input
         data-testid="filter-opponent"
         value={filter.opponent ?? ""}
+        placeholder={t.opponentPlaceholder}
         onChange={(event) => onChange("opponent", event.target.value)}
+        className={cx(inputClass, "min-w-40")}
       />
     </label>
   </div>
 );
 
-const AnalyzeLatest = ({ username }: { username: string }) => {
-  const batch = useAnalyzeLatest(username);
-  return (
-    <div className="sync">
-      <button
-        type="button"
-        data-testid="analyze-latest"
-        disabled={batch.isPending}
-        onClick={() => batch.mutate(BATCH_SIZE)}
-      >
-        {t.analyzeLatest(BATCH_SIZE)}
-      </button>
-      {batch.data && (
-        <span className="muted" data-testid="batch-queued">
-          {t.batchQueued(batch.data.queued)}
-        </span>
-      )}
-      {batch.isError && (
-        <span role="alert" data-testid="batch-error">
-          {describeError(batch.error)}
-        </span>
-      )}
-    </div>
-  );
-};
-
-const SyncStatus = ({ username }: { username: string }) => {
+const Actions = ({ username }: { username: string }) => {
   const auto = useAutoSync(username);
   const refresh = useRefresh(username);
-  const busy = auto.isFetching || refresh.isPending;
-  const error = refresh.error ?? auto.error;
+  const batch = useAnalyzeLatest(username);
+  const syncing = auto.isFetching || refresh.isPending;
+  const syncError = refresh.error ?? auto.error;
 
   return (
-    <div className="sync">
-      <button
-        type="button"
-        data-testid="refresh"
-        disabled={busy}
-        onClick={() => refresh.mutate()}
-      >
-        {t.refresh}
-      </button>
-      {busy && <span data-testid="syncing">{t.syncing}</span>}
-      {!busy && error && (
-        <span role="alert" data-testid="sync-error">
-          {describeError(error)}
-        </span>
-      )}
-      {!busy && !error && auto.data && (
-        <span className="muted" data-testid="sync-done">
-          {t.syncDone(auto.data.gamesStored)}
-        </span>
-      )}
+    <div className="flex flex-col items-end gap-2">
+      <div className="flex flex-wrap gap-2">
+        <Link
+          to={paths.stats(username)}
+          data-testid="stats-link"
+          className={buttonClass()}
+        >
+          {t.statsLink}
+        </Link>
+        <Button data-testid="refresh" disabled={syncing} onClick={() => refresh.mutate()}>
+          {t.refresh}
+        </Button>
+        <Button
+          variant="primary"
+          data-testid="analyze-latest"
+          disabled={batch.isPending}
+          onClick={() => batch.mutate(BATCH_SIZE)}
+        >
+          {t.analyzeLatest(BATCH_SIZE)}
+        </Button>
+      </div>
+      <div className="flex flex-wrap justify-end gap-3 text-xs text-muted">
+        {syncing && <span data-testid="syncing">{t.syncing}</span>}
+        {!syncing && syncError && (
+          <span role="alert" className="text-loss" data-testid="sync-error">
+            {describeError(syncError)}
+          </span>
+        )}
+        {!syncing && !syncError && auto.data && (
+          <span data-testid="sync-done">{t.syncDone(auto.data.gamesStored)}</span>
+        )}
+        {batch.data && (
+          <span data-testid="batch-queued">{t.batchQueued(batch.data.queued)}</span>
+        )}
+        {batch.isError && (
+          <span role="alert" className="text-loss" data-testid="batch-error">
+            {describeError(batch.error)}
+          </span>
+        )}
+      </div>
     </div>
   );
 };
@@ -230,40 +269,52 @@ const History = ({ username, filter }: { username: string; filter: GamesFilter }
   const total = games.data?.pages[0]?.total ?? 0;
   const filtered = Object.values(filter).some((value) => value);
 
-  if (games.isPending) return <p data-testid="loading">{t.loading}</p>;
-  if (games.isError) return <p role="alert">{t.loadFailed}</p>;
+  if (games.isPending)
+    return (
+      <p className="text-sm text-muted" data-testid="loading">
+        {t.loading}
+      </p>
+    );
+  if (games.isError)
+    return (
+      <p role="alert" className="text-sm text-loss">
+        {t.loadFailed}
+      </p>
+    );
   if (rows.length === 0) {
-    return filtered ? (
-      <p data-testid="empty-filtered">{t.emptyFiltered}</p>
-    ) : (
-      <p data-testid="empty">{t.emptyGames}</p>
+    return (
+      <p
+        className="rounded-xl border border-dashed border-line p-8 text-center text-sm text-muted"
+        data-testid={filtered ? "empty-filtered" : "empty"}
+      >
+        {filtered ? t.emptyFiltered : t.emptyGames}
+      </p>
     );
   }
   return (
     <>
-      <p className="muted" data-testid="total">
-        {t.totalGames(total)}
-      </p>
-      <table className="games">
-        <thead>
-          <tr>
-            <th scope="col">{t.colWhen}</th>
-            <th scope="col">{t.filterTimeClass}</th>
-            <th scope="col">{t.colOpponent}</th>
-            <th scope="col">{t.colColor}</th>
-            <th scope="col">{t.colResult}</th>
-            <th scope="col">{t.colRating}</th>
-            <th scope="col">{t.colOpeningName}</th>
-            <th scope="col">{t.colAccuracy}</th>
-            <th scope="col">{t.colStatus}</th>
-          </tr>
-        </thead>
-        <tbody>
+      <div className="overflow-hidden rounded-xl border border-line bg-surface">
+        <div
+          className={cx(ROW, "border-b border-line py-2 text-xs font-medium text-muted")}
+          aria-hidden="true"
+        >
+          <span>{t.colWhen}</span>
+          <span>{t.colOpponent}</span>
+          <span>{t.colResult}</span>
+          <span>{t.colRating}</span>
+          <span className="hidden md:block">{t.colOpeningName}</span>
+          <span className="hidden md:block">{t.colAccuracy}</span>
+          <span className="justify-self-end">{t.colStatus}</span>
+        </div>
+        <ul className="divide-y divide-line">
           {rows.map((game) => (
             <GameRow key={game.uuid} game={game} username={username} />
           ))}
-        </tbody>
-      </table>
+        </ul>
+      </div>
+      <p className="mt-3 text-xs text-muted" data-testid="total">
+        {t.shownOf(rows.length, total)}
+      </p>
       {games.hasNextPage && (
         <LoadMore
           busy={games.isFetchingNextPage}
@@ -294,23 +345,16 @@ const PlayerPageFor = ({ username }: { username: string }) => {
     );
 
   return (
-    <main>
-      <nav className="crumbs">
-        <Link to={paths.home} data-testid="home">
-          {t.players}
-        </Link>
-      </nav>
-      <header className="page-header">
-        <h1>{t.gamesTitle(username)}</h1>
-        <Link to={paths.stats(username)} data-testid="stats-link">
-          {t.statsLink}
-        </Link>
+    <Shell crumbs={[{ label: username }]}>
+      <header className="mb-8 flex flex-wrap items-start justify-between gap-4">
+        <h1 className="text-2xl font-semibold tracking-tight">
+          {t.gamesTitle(username)}
+        </h1>
+        <Actions username={username} />
       </header>
-      <SyncStatus username={username} />
-      <AnalyzeLatest username={username} />
       <Filters filter={filter} onChange={change} />
       <History username={username} filter={{ ...filter, opponent }} />
-    </main>
+    </Shell>
   );
 };
 
