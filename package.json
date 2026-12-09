@@ -16,21 +16,41 @@
     "db:generate": "drizzle-kit generate",
     "chess-review": "tsx src/cli/main.ts",
     "sync": "tsx src/cli/main.ts sync",
-    "analyze": "tsx src/cli/main.ts analyze"
+    "analyze": "tsx src/cli/main.ts analyze",
+    "serve": "tsx src/cli/main.ts serve",
+    "build:web": "vite build",
+    "start": "vite build && tsx src/cli/main.ts serve",
+    "dev:web": "vite"
   },
   "dependencies": {
+    "@fastify/static": "^11.0.0",
+    "@tanstack/react-query": "^5.108.7",
     "better-sqlite3": "^13.2.0",
     "chess.js": "^1.4.0",
     "drizzle-orm": "0.45.4",
+    "fastify": "^5.12.8",
+    "react": "^19.3.1",
+    "react-chessboard": "^5.12.4",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.14",
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "drizzle-kit": "0.31.11",
+    "jsdom": "^31.0.1",
+    "msw": "^3.0.10",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
+    "vite": "^8.4.2",
     "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@12.15.0"
