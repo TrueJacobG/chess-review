@@ -42,5 +42,6 @@ export const summarize = (
     opening: openingFamily(game.pgn),
     accuracy: accuracyOf(game, color, reviewed),
     analyzed: reviewed !== undefined,
+    analysis: null,
   };
 };

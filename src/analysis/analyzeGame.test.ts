@@ -16,19 +16,38 @@ const fakeEngine = (
   failure?: EngineError,
 ) => {
   const asked: string[] = [];
+  const depths: (number | undefined)[] = [];
   const engine: Engine = {
     name: "Fake 1",
-    analyze: async (fen) => {
+    analyze: async (fen, depth) => {
       asked.push(fen);
+      depths.push(depth);
       if (failure) return err(failure);
       return ok(overrides[fen] ?? evenEval());
     },
     close: () => {},
   };
-  return { engine, asked };
+  return { engine, asked, depths };
 };
 
 describe("analyzeGame", () => {
+  it("reports each position's white win chance and searches at the given depth", async () => {
+    const { engine, depths } = fakeEngine();
+    const progress: [number, number, number][] = [];
+
+    await analyzeGame(
+      engine,
+      game({ pgn: scholarsMate }),
+      (done, total, whiteWin) => progress.push([done, total, whiteWin]),
+      12,
+    );
+
+    expect(progress).toHaveLength(8);
+    expect(progress[0]).toEqual([1, 8, 50]);
+    expect(progress.at(-1)).toEqual([8, 8, 100]);
+    expect(new Set(depths)).toEqual(new Set([12]));
+  });
+
   it("asks the engine once per position except a finished game", async () => {
     const { engine, asked } = fakeEngine();
 

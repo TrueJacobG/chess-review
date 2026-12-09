@@ -95,18 +95,29 @@ describe("api", () => {
     expect(response.json()).toMatchObject({ type: "urn:chess-review:game-not-found" });
   });
 
-  it("analyzes a game and then serves the stored review", async () => {
-    const analyzed = await app.inject({
+  it("queues a quick analysis and then serves the stored review", async () => {
+    const queued = await app.inject({
       method: "POST",
       url: `${base}/games/${game().uuid}/analyze`,
     });
+    await app.analysisIdle();
     const fetched = await app.inject({
       method: "GET",
       url: `${base}/games/${game().uuid}`,
     });
 
-    expect(analyzed.statusCode).toBe(200);
-    expect(analyzed.json().review).toMatchObject({ engine: "Fake 1", depth: 18 });
+    expect(queued.statusCode).toBe(200);
+    expect(queued.json()).toMatchObject({
+      review: null,
+      analysis: { depth: 12 },
+      game: { analysis: expect.any(String) },
+      depths: { quick: 12, deep: 18 },
+    });
+    expect(queued.json().line).toHaveLength(7);
+    expect(fetched.json()).toMatchObject({
+      review: { engine: "Fake 1", depth: 12 },
+      analysis: null,
+    });
     expect(fetched.json().review.moves).toHaveLength(7);
     const listed = await app.inject({ method: "GET", url: `${base}/games` });
     expect(
@@ -114,6 +125,45 @@ describe("api", () => {
     ).toMatchObject({
       analyzed: true,
     });
+  });
+
+  it("re-runs an analyzed game deeper only when asked", async () => {
+    const url = `${base}/games/${game().uuid}/analyze`;
+    await app.inject({ method: "POST", url });
+    await app.analysisIdle();
+
+    const again = await app.inject({ method: "POST", url });
+    const deeper = await app.inject({ method: "POST", url: `${url}?depth=deep` });
+    await app.analysisIdle();
+    const fetched = await app.inject({
+      method: "GET",
+      url: `${base}/games/${game().uuid}`,
+    });
+
+    expect(again.json().analysis).toBeNull();
+    expect(deeper.json().analysis).toMatchObject({ depth: 18 });
+    expect(fetched.json().review.depth).toBe(18);
+  });
+
+  it("queues the newest unanalyzed games in a batch", async () => {
+    const response = await app.inject({ method: "POST", url: `${base}/analyze?last=1` });
+    await app.analysisIdle();
+    const listed = await app.inject({ method: "GET", url: `${base}/games` });
+
+    expect(response.json()).toEqual({ queued: 1 });
+    expect(listed.json().games.map((g: { analyzed: boolean }) => g.analyzed)).toEqual([
+      true,
+      false,
+    ]);
+  });
+
+  it("rejects a batch that is too large", async () => {
+    const response = await app.inject({
+      method: "POST",
+      url: `${base}/analyze?last=500`,
+    });
+
+    expect(response.statusCode).toBe(400);
   });
 
   it("answers 404 when analyzing an unknown game", async () => {
@@ -127,6 +177,7 @@ describe("api", () => {
 
   it("reports stats that include analyzed games", async () => {
     await app.inject({ method: "POST", url: `${base}/games/${game().uuid}/analyze` });
+    await app.analysisIdle();
 
     const response = await app.inject({ method: "GET", url: `${base}/stats` });
 
@@ -218,16 +269,20 @@ describe("players api", () => {
 });
 
 describe("api failures", () => {
-  it("reports a missing Stockfish as 503", async () => {
+  it("reports a missing Stockfish on the game's analysis status", async () => {
     const app = build({ engine: "not-found" });
 
+    await app.inject({ method: "POST", url: `${base}/games/${game().uuid}/analyze` });
+    await app.analysisIdle();
     const response = await app.inject({
-      method: "POST",
-      url: `${base}/games/${game().uuid}/analyze`,
+      method: "GET",
+      url: `${base}/games/${game().uuid}`,
     });
 
-    expect(response.statusCode).toBe(503);
-    expect(response.json()).toMatchObject({ type: "urn:chess-review:engine-missing" });
+    expect(response.json().analysis).toMatchObject({
+      state: "failed",
+      error: "urn:chess-review:engine-missing",
+    });
     await app.close();
   });
 

@@ -15,7 +15,7 @@ export type EngineError = "not-found" | "engine-crashed";
 
 export type Engine = {
   name: string;
-  analyze(fen: string): Promise<Result<PositionEval, EngineError>>;
+  analyze(fen: string, depth?: number): Promise<Result<PositionEval, EngineError>>;
   close(): void;
 };
 

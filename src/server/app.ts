@@ -3,17 +3,23 @@ import { join } from "node:path";
 import fastifyStatic from "@fastify/static";
 import Fastify, { type FastifyReply } from "fastify";
 import { analyzeAndStore } from "../analysis/analyzeAndStore.ts";
+import { parseGame } from "../analysis/parseGame.ts";
 import { colorOf } from "../analysis/summary.ts";
 import type { ClientError } from "../chesscom/client.ts";
 import type { Game } from "../chesscom/game.ts";
 import type { GameStore } from "../db/gameStore.ts";
 import type { ReviewStore, StoredReview } from "../db/reviewStore.ts";
-import type { EngineError } from "../engine/types.ts";
 import type { Result } from "../result.ts";
-import { type GameDetail, gamesQuerySchema, type SyncSummaryDto } from "../shared/api.ts";
+import {
+  type GameDetail,
+  gamesQuerySchema,
+  type LineMove,
+  type SyncSummaryDto,
+} from "../shared/api.ts";
 import { parseUsername } from "../shared/username.ts";
 import { computeStats } from "../stats/computeStats.ts";
 import { loadReviews } from "../stats/loadReviews.ts";
+import { createAnalysisQueue, type RunAnalysis } from "./analysisQueue.ts";
 import type { EngineProvider } from "./engineProvider.ts";
 import { buildHistory, pageOf } from "./history.ts";
 import { summarize } from "./summarize.ts";
@@ -33,6 +39,8 @@ type PlayerParams = { Params: { username: string } };
 type GameParams = { Params: { username: string; uuid: string } };
 
 const RECENT_PLAYERS = 20;
+const QUICK_DEPTH = 12;
+const BATCH_MAX = 50;
 const SYNC_INTERVAL_MS = 10 * 60 * 1000;
 
 const toReviewDto = (stored: StoredReview): NonNullable<GameDetail["review"]> => ({
@@ -43,8 +51,37 @@ const toReviewDto = (stored: StoredReview): NonNullable<GameDetail["review"]> =>
   moves: stored.review.moves,
 });
 
+const lineOf = (game: Game): LineMove[] => {
+  const parsed = parseGame(game.pgn);
+  return parsed.ok
+    ? parsed.value.moves.map(({ ply, color, san, uci, fenBefore, fenAfter }) => ({
+        ply,
+        color,
+        san,
+        uci,
+        fenBefore,
+        fenAfter,
+      }))
+    : [];
+};
+
 export const createApp = (deps: AppDeps) => {
   const app = Fastify();
+  const depths = { quick: Math.min(QUICK_DEPTH, deps.depth), deep: deps.depth };
+
+  const runAnalysis: RunAnalysis = async (game, depth, onProgress) => {
+    const engine = await deps.engine.get();
+    if (!engine.ok) return engine;
+    const result = await analyzeAndStore(
+      { engine: engine.value, reviews: deps.reviews, now: deps.now, depth },
+      game,
+      onProgress,
+    );
+    if (!result.ok && result.error !== "invalid-pgn") deps.engine.reset();
+    return result;
+  };
+  const queue = createAnalysisQueue(runAnalysis);
+  const analysisOf = (uuid: string) => queue.status(uuid)?.state ?? null;
   const scheduler = createSyncScheduler({
     sync: deps.sync,
     now: deps.now,
@@ -56,11 +93,6 @@ export const createApp = (deps: AppDeps) => {
       .code(status)
       .type("application/problem+json")
       .send({ type: `urn:chess-review:${code}`, title, status });
-
-  const engineProblem = (reply: FastifyReply, error: EngineError) =>
-    error === "not-found"
-      ? problem(reply, 503, "engine-missing", "Stockfish was not found")
-      : problem(reply, 503, "engine-crashed", "Stockfish stopped unexpectedly");
 
   const invalidUsername = (reply: FastifyReply) =>
     problem(reply, 400, "invalid-username", "Not a valid chess.com username");
@@ -81,7 +113,13 @@ export const createApp = (deps: AppDeps) => {
       : undefined;
     const summary = summarize(game, username, reviewed);
     return summary
-      ? { game: summary, review: stored ? toReviewDto(stored) : null }
+      ? {
+          game: { ...summary, analysis: analysisOf(game.uuid) },
+          review: stored ? toReviewDto(stored) : null,
+          analysis: queue.status(game.uuid),
+          line: lineOf(game),
+          depths,
+        }
       : null;
   };
 
@@ -101,7 +139,7 @@ export const createApp = (deps: AppDeps) => {
       deps.games.listGames(username),
       username,
       deps.reviews.reviewedGames(),
-    );
+    ).map((summary) => ({ ...summary, analysis: analysisOf(summary.uuid) }));
     return { username, ...pageOf(history, query.data) };
   });
 
@@ -114,33 +152,37 @@ export const createApp = (deps: AppDeps) => {
     return detail;
   });
 
-  app.post<GameParams>(
+  app.post<GameParams & { Querystring: { depth?: string } }>(
     "/api/players/:username/games/:uuid/analyze",
     async (request, reply) => {
       const username = parseUsername(request.params.username);
       if (!username) return invalidUsername(reply);
       const game = findGame(username, request.params.uuid);
       if (!game) return problem(reply, 404, "game-not-found", "Game not found");
-
-      const engine = await deps.engine.get();
-      if (!engine.ok) return engineProblem(reply, engine.error);
-      const result = await analyzeAndStore(
-        {
-          engine: engine.value,
-          reviews: deps.reviews,
-          now: deps.now,
-          depth: deps.depth,
-        },
-        game,
-      );
-      if (!result.ok) {
-        if (result.error === "invalid-pgn") {
-          return problem(reply, 422, "invalid-pgn", "Could not read this game's moves");
-        }
-        deps.engine.reset();
-        return engineProblem(reply, result.error);
-      }
+      const depth = request.query.depth === "deep" ? depths.deep : depths.quick;
+      const reviewedDepth = deps.reviews.reviewedGames().get(game.uuid)?.depth ?? 0;
+      if (reviewedDepth < depth) queue.enqueue(game, depth, true);
       return detailOf(game, username);
+    },
+  );
+
+  app.post<PlayerParams & { Querystring: { last?: string } }>(
+    "/api/players/:username/analyze",
+    async (request, reply) => {
+      const username = parseUsername(request.params.username);
+      if (!username) return invalidUsername(reply);
+      const last = Number(request.query.last ?? "10");
+      if (!Number.isInteger(last) || last < 1 || last > BATCH_MAX) {
+        return problem(reply, 400, "invalid-query", "Invalid batch size");
+      }
+      const reviewed = deps.reviews.reviewedGames();
+      const pending = deps.games
+        .listGames(username)
+        .toReversed()
+        .filter((game) => !reviewed.has(game.uuid) && analysisOf(game.uuid) === null)
+        .slice(0, last);
+      for (const game of pending) queue.enqueue(game, depths.quick, false);
+      return { queued: pending.length };
     },
   );
 
@@ -176,7 +218,7 @@ export const createApp = (deps: AppDeps) => {
     });
   }
 
-  return app;
+  return Object.assign(app, { analysisIdle: queue.idle });
 };
 
 export const defaultStaticDir = (projectRoot: string) => join(projectRoot, "dist", "web");
