@@ -3,10 +3,27 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { type GameSummary, gamesQuerySchema, timeClasses } from "../../shared/api.ts";
 import type { GamesFilter } from "../api.ts";
 import { paths } from "../paths.ts";
-import { describeError, useAutoSync, useGames, useRefresh } from "../queries.ts";
+import {
+  describeError,
+  useAnalyzeLatest,
+  useAutoSync,
+  useGames,
+  useRefresh,
+} from "../queries.ts";
 import { t } from "../strings.ts";
 
 const RESULTS = { win: t.win, loss: t.loss, draw: t.draw };
+const BATCH_SIZE = 10;
+const ANALYSIS_STATES = {
+  queued: t.queuedShort,
+  running: t.runningShort,
+  failed: t.failedShort,
+};
+
+const analysisText = (game: GameSummary) => {
+  if (game.analysis) return ANALYSIS_STATES[game.analysis];
+  return game.analyzed ? t.analyzed : t.notAnalyzed;
+};
 const filterSchema = gamesQuerySchema.omit({ offset: true, limit: true });
 
 const signed = (value: number) => (value > 0 ? `+${value}` : String(value));
@@ -35,7 +52,7 @@ const GameRow = ({ game, username }: { game: GameSummary; username: string }) =>
     </td>
     <td>{game.opening}</td>
     <td>{game.accuracy.mine ?? "-"}</td>
-    <td>{game.analyzed ? t.analyzed : t.notAnalyzed}</td>
+    <td data-testid={`status-${game.uuid}`}>{analysisText(game)}</td>
   </tr>
 );
 
@@ -149,6 +166,32 @@ const Filters = ({
     </label>
   </div>
 );
+
+const AnalyzeLatest = ({ username }: { username: string }) => {
+  const batch = useAnalyzeLatest(username);
+  return (
+    <div className="sync">
+      <button
+        type="button"
+        data-testid="analyze-latest"
+        disabled={batch.isPending}
+        onClick={() => batch.mutate(BATCH_SIZE)}
+      >
+        {t.analyzeLatest(BATCH_SIZE)}
+      </button>
+      {batch.data && (
+        <span className="muted" data-testid="batch-queued">
+          {t.batchQueued(batch.data.queued)}
+        </span>
+      )}
+      {batch.isError && (
+        <span role="alert" data-testid="batch-error">
+          {describeError(batch.error)}
+        </span>
+      )}
+    </div>
+  );
+};
 
 const SyncStatus = ({ username }: { username: string }) => {
   const auto = useAutoSync(username);
@@ -264,6 +307,7 @@ const PlayerPageFor = ({ username }: { username: string }) => {
         </Link>
       </header>
       <SyncStatus username={username} />
+      <AnalyzeLatest username={username} />
       <Filters filter={filter} onChange={change} />
       <History username={username} filter={{ ...filter, opponent }} />
     </main>

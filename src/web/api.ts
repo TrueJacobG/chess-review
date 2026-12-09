@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import {
+  batchSchema,
   type GameDetail,
   type GamesPage,
   type GamesQuery,
@@ -55,12 +56,19 @@ export const fetchGames = (
 export const fetchGame = (username: string, uuid: string): Promise<GameDetail> =>
   request(`${player(username)}/games/${encodeURIComponent(uuid)}`, gameDetailSchema);
 
-export const analyzeGame = (username: string, uuid: string): Promise<GameDetail> =>
+export const analyzeGame = (
+  username: string,
+  uuid: string,
+  deep: boolean,
+): Promise<GameDetail> =>
   request(
-    `${player(username)}/games/${encodeURIComponent(uuid)}/analyze`,
+    `${player(username)}/games/${encodeURIComponent(uuid)}/analyze${deep ? "?depth=deep" : ""}`,
     gameDetailSchema,
     "POST",
   );
+
+export const analyzeLatest = (username: string, last: number) =>
+  request(`${player(username)}/analyze?last=${last}`, batchSchema, "POST");
 
 export const syncGames = (username: string, force: boolean): Promise<SyncSummaryDto> =>
   request(

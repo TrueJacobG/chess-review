@@ -141,6 +141,30 @@ describe("player page", () => {
     expect(await screen.findByText(/Could not load the games/)).toBeInTheDocument();
   });
 
+  it("queues the latest games and shows their status", async () => {
+    let queued = false;
+    server.use(
+      syncs(),
+      http.get("*/api/players/me/games", () =>
+        page([summary({ analysis: queued ? "queued" : null })]),
+      ),
+      http.post("*/api/players/me/analyze", ({ request }) => {
+        queued = new URL(request.url).searchParams.get("last") === "10";
+        return HttpResponse.json({ queued: 1 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(route);
+    expect(await screen.findByTestId("status-game-1")).toHaveTextContent("Not analyzed");
+
+    await user.click(screen.getByTestId("analyze-latest"));
+
+    expect(await screen.findByTestId("batch-queued")).toHaveTextContent("Queued 1 games");
+    await waitFor(() =>
+      expect(screen.getByTestId("status-game-1")).toHaveTextContent("Queued"),
+    );
+  });
+
   it("links to the review of a game", async () => {
     server.use(
       syncs(),

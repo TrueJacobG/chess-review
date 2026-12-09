@@ -111,47 +111,135 @@ describe("review page for an analyzed game", () => {
 });
 
 describe("review page for a game that was not analyzed", () => {
-  const unanalyzed = { game: summary(), review: null };
+  const unanalyzed = detail({ game: summary(), review: null });
+  const running = (done: number) =>
+    detail({
+      game: summary({ analysis: "running" }),
+      review: null,
+      analysis: {
+        state: "running",
+        depth: 12,
+        done,
+        total: 4,
+        whiteWins: [52, 53, 54].slice(0, done),
+        error: null,
+      },
+    });
+  const failed = detail({
+    game: summary({ analysis: "failed" }),
+    review: null,
+    analysis: {
+      state: "failed",
+      depth: 12,
+      done: 0,
+      total: 0,
+      whiteWins: [],
+      error: "urn:chess-review:engine-missing",
+    },
+  });
 
-  it("analyzes on request and then shows the review", async () => {
-    let analyzed = false;
+  it("starts a quick analysis on open, shows progress, then the review", async () => {
+    const depths: (string | null)[] = [];
+    let polls = 0;
     server.use(
-      http.get("*/api/players/me/games/game-1", () =>
-        HttpResponse.json(analyzed ? detail() : unanalyzed),
-      ),
+      http.get("*/api/players/me/games/game-1", () => {
+        polls += 1;
+        return HttpResponse.json(polls === 1 ? unanalyzed : detail());
+      }),
+      http.post("*/api/players/me/games/game-1/analyze", ({ request }) => {
+        depths.push(new URL(request.url).searchParams.get("depth"));
+        return HttpResponse.json(running(2));
+      }),
+    );
+
+    renderApp(gameRoute);
+
+    expect(await screen.findByTestId("analysis-progress")).toHaveTextContent(
+      "position 2 of 4 at depth 12",
+    );
+    expect(screen.getByTestId("move-3")).toHaveTextContent("Qh5");
+    expect(depths).toEqual([null]);
+    expect(
+      await screen.findByTestId("accuracy-mine", {}, { timeout: 3000 }),
+    ).toHaveTextContent("70.5");
+  });
+
+  it("steps through the moves while the analysis runs", async () => {
+    server.use(
+      http.get("*/api/players/me/games/game-1", () => HttpResponse.json(running(1))),
+    );
+    const user = userEvent.setup();
+    renderApp(gameRoute);
+    await screen.findByTestId("pending");
+
+    await user.keyboard("{ArrowRight}{ArrowRight}");
+
+    expect(screen.getByTestId("move-2")).toHaveAttribute("aria-current", "step");
+  });
+
+  it("tells the player how to fix a missing Stockfish and retries", async () => {
+    let retried = false;
+    server.use(
+      http.get("*/api/players/me/games/game-1", () => HttpResponse.json(failed)),
       http.post("*/api/players/me/games/game-1/analyze", () => {
-        analyzed = true;
-        return HttpResponse.json(detail());
+        retried = true;
+        return HttpResponse.json(running(0));
       }),
     );
     const user = userEvent.setup();
     renderApp(gameRoute);
 
-    await user.click(await screen.findByTestId("analyze"));
+    expect(await screen.findByTestId("analyze-error")).toHaveTextContent("brew install");
+    await user.click(screen.getByTestId("retry"));
 
-    expect(await screen.findByTestId("move-3")).toBeInTheDocument();
+    expect(await screen.findByTestId("analysis-progress")).toBeInTheDocument();
+    expect(retried).toBe(true);
   });
+});
 
-  it("tells the player how to fix a missing Stockfish", async () => {
+describe("deeper analysis", () => {
+  it("re-runs a quick review at the full depth", async () => {
+    const quick = detail();
+    const depths: (string | null)[] = [];
     server.use(
-      http.get("*/api/players/me/games/game-1", () => HttpResponse.json(unanalyzed)),
-      http.post("*/api/players/me/games/game-1/analyze", () =>
-        HttpResponse.json(
-          {
-            type: "urn:chess-review:engine-missing",
-            title: "Stockfish was not found",
-            status: 503,
-          },
-          { status: 503 },
-        ),
+      http.get("*/api/players/me/games/game-1", () =>
+        HttpResponse.json({
+          ...quick,
+          review: quick.review && { ...quick.review, depth: 12 },
+        }),
       ),
+      http.post("*/api/players/me/games/game-1/analyze", ({ request }) => {
+        depths.push(new URL(request.url).searchParams.get("depth"));
+        return HttpResponse.json({
+          ...quick,
+          analysis: {
+            state: "queued",
+            depth: 18,
+            done: 0,
+            total: 0,
+            whiteWins: [],
+            error: null,
+          },
+        });
+      }),
     );
     const user = userEvent.setup();
     renderApp(gameRoute);
 
-    await user.click(await screen.findByTestId("analyze"));
+    await user.click(await screen.findByTestId("analyze-deeper"));
 
-    expect(await screen.findByTestId("analyze-error")).toHaveTextContent("brew install");
+    expect(await screen.findByTestId("analysis-progress")).toHaveTextContent("Waiting");
+    expect(screen.queryByTestId("analyze-deeper")).not.toBeInTheDocument();
+    expect(depths).toEqual(["deep"]);
+  });
+
+  it("offers nothing deeper for a full-depth review", async () => {
+    serveGame();
+
+    renderApp(gameRoute);
+
+    await screen.findByTestId("accuracy-mine");
+    expect(screen.queryByTestId("analyze-deeper")).not.toBeInTheDocument();
   });
 });
 

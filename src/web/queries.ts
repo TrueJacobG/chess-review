@@ -4,8 +4,10 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import type { GameDetail, GamesPage } from "../shared/api.ts";
 import {
   analyzeGame,
+  analyzeLatest,
   fetchGame,
   fetchGames,
   fetchRecentPlayers,
@@ -16,6 +18,8 @@ import {
 import { t } from "./strings.ts";
 
 const STALE_MS = 30_000;
+const PROGRESS_POLL_MS = 1000;
+const LIST_POLL_MS = 3000;
 const SYNC_STALE_MS = 10 * 60 * 1000;
 const gamesKey = (username: string) => ["games", username];
 
@@ -34,19 +38,29 @@ export const useGames = (username: string, filter: GamesFilter) =>
     initialPageParam: 0,
     getNextPageParam: (page) => page.nextOffset ?? undefined,
     staleTime: STALE_MS,
+    refetchInterval: (query) =>
+      query.state.data?.pages.some(hasActiveRow) ? LIST_POLL_MS : false,
   });
+
+const hasActiveRow = (page: GamesPage) =>
+  page.games.some((game) => game.analysis === "queued" || game.analysis === "running");
+
+export const isAnalyzing = (detail: GameDetail | undefined) =>
+  detail?.analysis?.state === "queued" || detail?.analysis?.state === "running";
 
 export const useGame = (username: string, uuid: string) =>
   useQuery({
     queryKey: ["game", username, uuid],
     queryFn: () => fetchGame(username, uuid),
     staleTime: STALE_MS,
+    refetchInterval: (query) =>
+      isAnalyzing(query.state.data) ? PROGRESS_POLL_MS : false,
   });
 
 export const useAnalyze = (username: string, uuid: string) => {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: () => analyzeGame(username, uuid),
+    mutationFn: (deep: boolean) => analyzeGame(username, uuid, deep),
     onSuccess: (detail) => {
       client.setQueryData(["game", username, uuid], detail);
       return client.invalidateQueries({ queryKey: gamesKey(username) });
@@ -86,6 +100,14 @@ export const useRefresh = (username: string) => {
       client.setQueryData(["sync", username], summary);
       return afterSync();
     },
+  });
+};
+
+export const useAnalyzeLatest = (username: string) => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (last: number) => analyzeLatest(username, last),
+    onSuccess: () => client.invalidateQueries({ queryKey: gamesKey(username) }),
   });
 };
 

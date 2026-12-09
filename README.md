@@ -60,7 +60,7 @@ Finally, open the web view:
 pnpm start
 ```
 
-This builds the UI and serves it at http://127.0.0.1:4173. Search any chess.com username or pick one of your recent players. Opening a player shows their games right away and checks chess.com for new ones in the background. Filter by time control, result, color, analysis or opponent; more games load as you scroll. Open a game to step through it with the arrow keys, jump to your next mistake, and see the engine's better move and line. Each player has a Stats page with the same numbers as `pnpm stats` and a rating chart. `pnpm start <your-username>` prints a link straight to your games. The server listens on localhost only.
+This builds the UI and serves it at http://127.0.0.1:4173. Search any chess.com username or pick one of your recent players. Opening a player shows their games right away and checks chess.com for new ones in the background. Filter by time control, result, color, analysis or opponent; more games load as you scroll. Open a game to step through it with the arrow keys, jump to your next mistake, and see the engine's better move and line. A game that was not analyzed yet starts a quick Stockfish pass at depth 12 right away: you can step through the moves while a progress bar and the evaluation graph fill in. "Analyze deeper" redoes it at the configured depth. "Analyze last 10" on the player page queues the newest unanalyzed games. Stockfish works on one game at a time; the game you are looking at goes first, and leaving the page does not stop it. Each player has a Stats page with the same numbers as `pnpm stats` and a rating chart. `pnpm start <your-username>` prints a link straight to your games. The server listens on localhost only.
 
 For UI development run `pnpm serve` in one terminal and `pnpm dev:web` in another. The dev server proxies `/api` to the first.
 
@@ -142,7 +142,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). AI coding agents should start with [AGEN
 | GET | `/api/players` | recently synced players, most recently active first |
 | GET | `/api/players/:username/games` | one page of the player's games, newest first. Query: `offset`, `limit` (max 100), `timeClass`, `result`, `color`, `analyzed` (`yes`/`no`), `opponent` |
 | GET | `/api/players/:username/games/:uuid` | one game and its review, or `review: null` |
-| POST | `/api/players/:username/games/:uuid/analyze` | runs Stockfish, stores and returns the review |
+| POST | `/api/players/:username/games/:uuid/analyze` | queues the game in front (`?depth=deep` for the configured depth, quick depth 12 otherwise) and returns the game with its `analysis` progress |
+| POST | `/api/players/:username/analyze?last=10` | queues the newest unanalyzed games, at most 50 |
 | GET | `/api/players/:username/stats` | openings, phases, time trouble, rating trend |
 | POST | `/api/players/:username/sync` | downloads new games from chess.com, at most once per 10 minutes per player unless `?force=true` |
 
