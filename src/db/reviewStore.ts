@@ -6,12 +6,18 @@ import { gameReviews, moveReviews } from "./schema.ts";
 
 export type ReviewMeta = { engine: string; depth: number; analyzedAt: Date };
 
+export type ReviewedGame = {
+  depth: number;
+  analyzedAt: Date;
+  accuracy: GameReview["accuracy"];
+};
+
 export type StoredReview = ReviewMeta & { review: GameReview };
 
 export type ReviewStore = {
   saveReview(gameUuid: string, review: GameReview, meta: ReviewMeta): void;
   getReview(gameUuid: string): StoredReview | null;
-  reviewedGames(): Map<string, { depth: number; analyzedAt: Date }>;
+  reviewedGames(): Map<string, ReviewedGame>;
 };
 
 const score = z.object({ kind: z.enum(["cp", "mate"]), value: z.number() });
@@ -121,7 +127,11 @@ export const createReviewStore = (db: Db): ReviewStore => ({
         .all()
         .map((row) => [
           row.gameUuid,
-          { depth: row.depth, analyzedAt: new Date(row.analyzedAt) },
+          {
+            depth: row.depth,
+            analyzedAt: new Date(row.analyzedAt),
+            accuracy: { white: row.accuracyWhite, black: row.accuracyBlack },
+          },
         ]),
     ),
 });

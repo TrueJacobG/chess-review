@@ -1,4 +1,5 @@
 import { runAnalyze } from "./analyze.ts";
+import { runServe } from "./serve.ts";
 import { runSync } from "./sync.ts";
 
 const HELP = `chess-review: analyze your chess.com games locally
@@ -9,9 +10,13 @@ Usage:
 Commands:
   sync      Download your games from chess.com into a local database
   analyze   Review games with Stockfish (default: your 5 newest games)
+  serve     Open the local web view (board, eval graph, hints)
 
 Common options:
   --db <path>        Database file (default: data/chess-review.db)
+
+serve options:
+  --port <n>         Port to listen on (default: 4173)
 
 sync options:
   --contact <text>   Email or site added to the User-Agent sent to chess.com
@@ -28,7 +33,7 @@ analyze options:
 
 Environment:
   CHESS_REVIEW_USERNAME, CHESS_REVIEW_DB, CHESS_REVIEW_CONTACT,
-  CHESS_REVIEW_ENGINE, CHESS_REVIEW_DEPTH, CHESS_REVIEW_THREADS, CHESS_REVIEW_HASH_MB
+  CHESS_REVIEW_ENGINE, CHESS_REVIEW_DEPTH, CHESS_REVIEW_THREADS, CHESS_REVIEW_HASH_MB, CHESS_REVIEW_PORT
 `;
 
 const isHelp = (args: string[]) => args.includes("-h") || args.includes("--help");
@@ -37,13 +42,15 @@ const main = async (argv: string[]): Promise<number> => {
   const [command, ...rest] = argv;
   if (command === undefined || isHelp(argv)) {
     console.log(HELP);
-    return command === undefined || isHelp(argv) ? 0 : 2;
+    return 0;
   }
   switch (command) {
     case "sync":
       return runSync(rest);
     case "analyze":
       return runAnalyze(rest);
+    case "serve":
+      return runServe(rest);
     default:
       console.error(`error: unknown command "${command}"\n`);
       console.log(HELP);
@@ -51,4 +58,5 @@ const main = async (argv: string[]): Promise<number> => {
   }
 };
 
-process.exitCode = await main(process.argv.slice(2));
+const code = await main(process.argv.slice(2));
+if (code !== 0) process.exitCode = code;

@@ -1,0 +1,85 @@
+import { z } from "zod";
+
+const scoreSchema = z.object({ kind: z.enum(["cp", "mate"]), value: z.number() });
+
+export const classificationSchema = z.enum([
+  "best",
+  "good",
+  "inaccuracy",
+  "mistake",
+  "blunder",
+]);
+
+const colorSchema = z.enum(["w", "b"]);
+
+export const moveReviewSchema = z.object({
+  ply: z.number(),
+  color: colorSchema,
+  san: z.string(),
+  uci: z.string(),
+  fenBefore: z.string(),
+  fenAfter: z.string(),
+  clockSeconds: z.number().nullable(),
+  scoreBefore: scoreSchema,
+  scoreAfter: scoreSchema,
+  whiteWinBefore: z.number(),
+  whiteWinAfter: z.number(),
+  bestUci: z.string().nullable(),
+  bestPv: z.array(z.string()),
+  winDrop: z.number(),
+  accuracy: z.number(),
+  classification: classificationSchema,
+});
+
+export const reviewDtoSchema = z.object({
+  engine: z.string(),
+  depth: z.number(),
+  analyzedAt: z.string(),
+  accuracy: z.object({ white: z.number().nullable(), black: z.number().nullable() }),
+  moves: z.array(moveReviewSchema),
+});
+
+export const gameSummarySchema = z.object({
+  uuid: z.string(),
+  url: z.string(),
+  playedAt: z.string(),
+  timeClass: z.string(),
+  timeControl: z.string(),
+  rated: z.boolean(),
+  color: colorSchema,
+  result: z.enum(["win", "loss", "draw"]),
+  rating: z.number(),
+  opponent: z.string(),
+  opponentRating: z.number(),
+  accuracy: z.object({ mine: z.number().nullable(), theirs: z.number().nullable() }),
+  analyzed: z.boolean(),
+});
+
+export const gamesResponseSchema = z.object({
+  username: z.string(),
+  games: z.array(gameSummarySchema),
+});
+
+export const gameDetailSchema = z.object({
+  game: gameSummarySchema,
+  review: reviewDtoSchema.nullable(),
+});
+
+export const syncSummarySchema = z.object({
+  monthsFetched: z.number(),
+  gamesStored: z.number(),
+  gamesSkipped: z.number(),
+});
+
+export const problemSchema = z.object({
+  type: z.string(),
+  title: z.string(),
+  status: z.number(),
+});
+
+export type MoveReviewDto = z.infer<typeof moveReviewSchema>;
+export type ReviewDto = z.infer<typeof reviewDtoSchema>;
+export type GameSummary = z.infer<typeof gameSummarySchema>;
+export type GamesResponse = z.infer<typeof gamesResponseSchema>;
+export type GameDetail = z.infer<typeof gameDetailSchema>;
+export type SyncSummaryDto = z.infer<typeof syncSummarySchema>;

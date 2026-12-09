@@ -44,7 +44,7 @@ describe("parseGame", () => {
   it("exposes headers", () => {
     const result = parseGame(pgn);
 
-    expect(result.ok && result.value.headers["ECO"]).toBe("C20");
+    expect(result.ok && result.value.headers.ECO).toBe("C20");
   });
 
   it("writes a promotion into the uci move", () => {
