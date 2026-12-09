@@ -15,10 +15,12 @@
     "format": "biome check --write .",
     "db:generate": "drizzle-kit generate",
     "chess-review": "tsx src/cli/main.ts",
-    "sync": "tsx src/cli/main.ts sync"
+    "sync": "tsx src/cli/main.ts sync",
+    "analyze": "tsx src/cli/main.ts analyze"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",
+    "chess.js": "^1.4.0",
     "drizzle-orm": "0.45.4",
     "zod": "^4.6.7"
   },
