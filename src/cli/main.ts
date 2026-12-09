@@ -1,5 +1,6 @@
 import { runAnalyze } from "./analyze.ts";
 import { runServe } from "./serve.ts";
+import { runStats } from "./stats.ts";
 import { runSync } from "./sync.ts";
 
 const HELP = `chess-review: analyze your chess.com games locally
@@ -10,6 +11,7 @@ Usage:
 Commands:
   sync      Download your games from chess.com into a local database
   analyze   Review games with Stockfish (default: your 5 newest games)
+  stats     Openings, where you lose points, time trouble, rating trend
   serve     Open the local web view (board, eval graph, hints)
 
 Common options:
@@ -49,6 +51,8 @@ const main = async (argv: string[]): Promise<number> => {
       return runSync(rest);
     case "analyze":
       return runAnalyze(rest);
+    case "stats":
+      return runStats(rest);
     case "serve":
       return runServe(rest);
     default:

@@ -10,6 +10,8 @@ import type { ReviewStore, StoredReview } from "../db/reviewStore.ts";
 import type { EngineError } from "../engine/types.ts";
 import type { Result } from "../result.ts";
 import type { GameDetail, GameSummary, SyncSummaryDto } from "../shared/api.ts";
+import { computeStats } from "../stats/computeStats.ts";
+import { loadReviews } from "../stats/loadReviews.ts";
 import type { EngineProvider } from "./engineProvider.ts";
 import { summarize } from "./summarize.ts";
 
@@ -108,6 +110,15 @@ export const createApp = (deps: AppDeps) => {
       return detailOf(game);
     },
   );
+
+  app.get("/api/stats", async () => {
+    const games = deps.games.listGames(deps.username);
+    return computeStats({
+      username: deps.username,
+      games,
+      reviews: loadReviews(games, deps.reviews),
+    });
+  });
 
   app.post("/api/sync", async (_request, reply) => {
     const result = await deps.sync();

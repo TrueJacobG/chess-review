@@ -1,21 +1,8 @@
 import { colorOf } from "../analysis/summary.ts";
 import type { Game } from "../chesscom/game.ts";
+import { outcome } from "../chesscom/outcome.ts";
 import type { ReviewedGame } from "../db/reviewStore.ts";
 import type { GameSummary } from "../shared/api.ts";
-
-const DRAWS = new Set([
-  "agreed",
-  "repetition",
-  "stalemate",
-  "insufficient",
-  "timevsinsufficient",
-  "50move",
-]);
-
-const outcome = (result: string): GameSummary["result"] => {
-  if (result === "win") return "win";
-  return DRAWS.has(result) ? "draw" : "loss";
-};
 
 const accuracyOf = (
   game: Game,

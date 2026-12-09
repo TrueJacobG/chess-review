@@ -264,3 +264,21 @@ a:focus-visible {
 .cls-blunder {
   color: var(--blunder);
 }
+
+h2 {
+  margin: 1.6rem 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.rating svg {
+  width: 100%;
+  height: 160px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card);
+}
+
+.rating figcaption {
+  margin-top: 0.3rem;
+  font-weight: 600;
+}

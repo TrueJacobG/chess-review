@@ -17,6 +17,7 @@
     "chess-review": "tsx src/cli/main.ts",
     "sync": "tsx src/cli/main.ts sync",
     "analyze": "tsx src/cli/main.ts analyze",
+    "stats": "tsx src/cli/main.ts stats",
     "serve": "tsx src/cli/main.ts serve",
     "build:web": "vite build",
     "start": "vite build && tsx src/cli/main.ts serve",

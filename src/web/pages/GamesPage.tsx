@@ -33,6 +33,9 @@ export const GamesPage = () => {
     <main>
       <header className="page-header">
         <h1>{games.data ? t.gamesTitle(games.data.username) : t.appName}</h1>
+        <Link to="/stats" data-testid="stats-link">
+          {t.statsLink}
+        </Link>
         <button
           type="button"
           data-testid="sync"

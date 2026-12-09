@@ -114,6 +114,16 @@ describe("api", () => {
     expect(response.statusCode).toBe(404);
   });
 
+  it("reports stats that include analyzed games", async () => {
+    await app.inject({ method: "POST", url: `/api/games/${game().uuid}/analyze` });
+
+    const response = await app.inject({ method: "GET", url: "/api/stats" });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json().totals).toMatchObject({ games: 2, analyzed: 1 });
+    expect(response.json().phases).toHaveLength(3);
+  });
+
   it("returns the sync summary", async () => {
     const response = await app.inject({ method: "POST", url: "/api/sync" });
 
