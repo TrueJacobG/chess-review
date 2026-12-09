@@ -1,20 +1,18 @@
-import type { MoveReviewDto } from "../../shared/api.ts";
 import { t } from "../strings.ts";
 
 type Props = {
-  moves: MoveReviewDto[];
+  wins: number[];
   ply: number;
   onSelect: (ply: number) => void;
+  slots?: number;
 };
 
 const WIDTH = 600;
 const HEIGHT = 120;
 
-export const EvalGraph = ({ moves, ply, onSelect }: Props) => {
-  const first = moves[0];
-  if (!first) return null;
-  const wins = [first.whiteWinBefore, ...moves.map((move) => move.whiteWinAfter)];
-  const step = WIDTH / (wins.length - 1 || 1);
+export const EvalGraph = ({ wins, ply, onSelect, slots = wins.length }: Props) => {
+  if (wins.length === 0) return null;
+  const step = WIDTH / (slots - 1 || 1);
   const y = (win: number) => ((100 - win) / 100) * HEIGHT;
   const points = wins.map((win, index) => `${index * step},${y(win)}`).join(" ");
 

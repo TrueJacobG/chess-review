@@ -87,6 +87,16 @@ describe("createEngine", () => {
     ]);
   });
 
+  it("searches to a different depth when asked", async () => {
+    const { transport, sent } = scriptedTransport(fakeStockfish());
+    const engine = await createEngine(transport, options);
+    if (!engine.ok) throw new Error("engine did not start");
+
+    await engine.value.analyze(fenA, 12);
+
+    expect(sent.at(-1)).toBe("go depth 12");
+  });
+
   it("returns no lines when the position has no legal moves", async () => {
     const { transport } = scriptedTransport((command, emit) => {
       if (command === "uci") emit("uciok");

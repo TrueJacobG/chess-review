@@ -9,7 +9,7 @@ import { winPercent } from "./winPercent.ts";
 
 export type AnalyzeError = "invalid-pgn" | EngineError;
 
-export type Progress = (done: number, total: number) => void;
+export type Progress = (done: number, total: number, whiteWin: number) => void;
 
 const negate = (score: Score): Score => ({ kind: score.kind, value: 0 - score.value });
 
@@ -47,6 +47,7 @@ export const analyzeGame = async (
   engine: Engine,
   game: Game,
   onProgress?: Progress,
+  depth?: number,
 ): Promise<Result<GameReview, AnalyzeError>> => {
   const parsed = parseGame(game.pgn);
   if (!parsed.ok) return err(parsed.error);
@@ -69,14 +70,14 @@ export const analyzeGame = async (
         cache.set(fen, terminal);
         analyses.push(terminal);
       } else {
-        const evaluation = await engine.analyze(fen);
+        const evaluation = await engine.analyze(fen, depth);
         if (!evaluation.ok) return err(evaluation.error);
         const analysis = fromEngine(board, evaluation.value);
         cache.set(fen, analysis);
         analyses.push(analysis);
       }
     }
-    onProgress?.(index + 1, fens.length);
+    onProgress?.(index + 1, fens.length, analyses[index]?.whiteWin ?? 50);
   }
   return ok(reviewGame(moves, analyses));
 };

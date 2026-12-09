@@ -1,30 +1,33 @@
 import type { MoveReviewDto } from "../../shared/api.ts";
 import { t } from "../strings.ts";
 
+type ListedMove = Pick<MoveReviewDto, "ply" | "san"> &
+  Partial<Pick<MoveReviewDto, "classification">>;
+
 type Props = {
-  moves: MoveReviewDto[];
+  moves: ListedMove[];
   ply: number;
   onSelect: (ply: number) => void;
 };
 
 const MARKS = { inaccuracy: "?!", mistake: "?", blunder: "??" };
 
-const markOf = (move: MoveReviewDto): string => {
+const markOf = (move: ListedMove): string => {
   if (move.classification === "inaccuracy") return MARKS.inaccuracy;
   if (move.classification === "mistake") return MARKS.mistake;
   if (move.classification === "blunder") return MARKS.blunder;
   return "";
 };
 
-type MoveButtonProps = { move: MoveReviewDto; selected: boolean; onSelect: () => void };
+type MoveButtonProps = { move: ListedMove; selected: boolean; onSelect: () => void };
 
 const MoveButton = ({ move, selected, onSelect }: MoveButtonProps) => (
   <button
     type="button"
-    className={`move cls-${move.classification}`}
+    className={`move cls-${move.classification ?? "pending"}`}
     data-testid={`move-${move.ply}`}
     aria-current={selected ? "step" : undefined}
-    title={t.classification[move.classification]}
+    title={move.classification ? t.classification[move.classification] : undefined}
     onClick={onSelect}
   >
     {move.san}

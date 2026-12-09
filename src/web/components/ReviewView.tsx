@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Chessboard } from "react-chessboard";
 import type { GameDetail } from "../../shared/api.ts";
 import { squaresOf } from "../chess.ts";
 import { t } from "../strings.ts";
+import { usePlyKeys } from "../usePlyKeys.ts";
 import { EvalGraph } from "./EvalGraph.tsx";
 import { MoveInsight } from "./MoveInsight.tsx";
 import { MoveList } from "./MoveList.tsx";
@@ -20,15 +21,10 @@ export const ReviewView = ({ game, review }: Props) => {
   const [ply, setPly] = useState(0);
   const [bestPly, setBestPly] = useState<number | null>(null);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "ArrowLeft") setPly((current) => Math.max(0, current - 1));
-      if (event.key === "ArrowRight")
-        setPly((current) => Math.min(moves.length, current + 1));
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [moves.length]);
+  usePlyKeys(moves.length, setPly);
+  const wins = moves[0]
+    ? [moves[0].whiteWinBefore, ...moves.map((played) => played.whiteWinAfter)]
+    : [];
 
   const move = moves[ply - 1];
   const showBest = move !== undefined && bestPly === ply && move.bestUci !== null;
@@ -90,7 +86,7 @@ export const ReviewView = ({ game, review }: Props) => {
           <dd data-testid="accuracy-theirs">{game.accuracy.theirs ?? "-"}</dd>
         </dl>
         <p className="muted">{t.engineInfo(review.engine, review.depth)}</p>
-        <EvalGraph moves={moves} ply={ply} onSelect={setPly} />
+        <EvalGraph wins={wins} ply={ply} onSelect={setPly} />
         {move && (
           <MoveInsight
             move={move}

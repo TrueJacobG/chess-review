@@ -39,6 +39,15 @@ export const reviewDtoSchema = z.object({
   moves: z.array(moveReviewSchema),
 });
 
+export const analysisStatusSchema = z.object({
+  state: z.enum(["queued", "running", "failed"]),
+  depth: z.number(),
+  done: z.number(),
+  total: z.number(),
+  whiteWins: z.array(z.number()),
+  error: z.string().nullable(),
+});
+
 export const gameSummarySchema = z.object({
   uuid: z.string(),
   url: z.string(),
@@ -55,6 +64,7 @@ export const gameSummarySchema = z.object({
   opening: z.string(),
   accuracy: z.object({ mine: z.number().nullable(), theirs: z.number().nullable() }),
   analyzed: z.boolean(),
+  analysis: z.enum(["queued", "running", "failed"]).nullable(),
 });
 
 export const timeClasses = ["bullet", "blitz", "rapid", "daily"] as const;
@@ -82,10 +92,24 @@ export const recentPlayersSchema = z.object({
   ),
 });
 
+export const lineMoveSchema = moveReviewSchema.pick({
+  ply: true,
+  color: true,
+  san: true,
+  uci: true,
+  fenBefore: true,
+  fenAfter: true,
+});
+
 export const gameDetailSchema = z.object({
   game: gameSummarySchema,
   review: reviewDtoSchema.nullable(),
+  analysis: analysisStatusSchema.nullable(),
+  line: z.array(lineMoveSchema),
+  depths: z.object({ quick: z.number(), deep: z.number() }),
 });
+
+export const batchSchema = z.object({ queued: z.number() });
 
 export const syncSummarySchema = z.object({
   monthsFetched: z.number(),
@@ -133,6 +157,8 @@ export const problemSchema = z.object({
   status: z.number(),
 });
 
+export type AnalysisStatus = z.infer<typeof analysisStatusSchema>;
+export type LineMove = z.infer<typeof lineMoveSchema>;
 export type MoveReviewDto = z.infer<typeof moveReviewSchema>;
 export type ReviewDto = z.infer<typeof reviewDtoSchema>;
 export type Stats = z.infer<typeof statsSchema>;

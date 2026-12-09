@@ -21,6 +21,7 @@ export const summary = (overrides: Partial<GameSummary> = {}): GameSummary => ({
   opening: "Italian Game",
   accuracy: { mine: null, theirs: null },
   analyzed: false,
+  analysis: null,
   ...overrides,
 });
 
@@ -88,6 +89,16 @@ export const detail = (overrides: Partial<GameDetail> = {}): GameDetail => ({
     accuracy: { white: 70.5, black: 88 },
     moves: reviewedMoves(),
   },
+  analysis: null,
+  line: reviewedMoves().map(({ ply, color, san, uci, fenBefore, fenAfter }) => ({
+    ply,
+    color,
+    san,
+    uci,
+    fenBefore,
+    fenAfter,
+  })),
+  depths: { quick: 12, deep: 18 },
   ...overrides,
 });
 

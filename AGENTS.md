@@ -38,7 +38,7 @@ src/
 ├── engine/     UCI wrapper: Transport (injectable) -> Engine, parseInfo, spawnTransport
 ├── analysis/   win percent, classification, accuracy, parseGame, reviewGame, analyzeGame, analyzeAndStore
 ├── stats/      computeStats (pure), opening family, phase, formatStats, loadReviews
-├── server/     createApp(deps): Fastify routes per player, history paging, sync scheduler, engine provider
+├── server/     createApp(deps): Fastify routes per player, history paging, sync scheduler, analysis queue, engine provider
 ├── shared/     Zod schemas for API responses and username parsing, shared by server and web
 ├── cli/        main.ts dispatches sync | analyze | stats | serve; shared flag parsing
 ├── web/        React 19 UI (Vite root): pages, components, queries, strings
@@ -72,6 +72,7 @@ Dependency direction: `cli` and `server` depend on everything below them. `analy
 ## Gotchas
 
 - Stockfish is an external dependency, not an npm package. Default binary is `stockfish` on PATH, override with `--engine` or `CHESS_REVIEW_ENGINE`. A missing binary is the `not-found` engine error and the CLI prints install hints.
+- The server analyzes in the background through `analysisQueue.ts`: one game at a time, in memory, lost on restart. Tests await `app.analysisIdle()` before reading the result.
 - Stockfish uses many cores. When you run real analysis, run it in the background or with a small `--last`, and make sure no `stockfish` process is left running afterwards.
 - chess.com allows serial requests only. Never parallelize calls in `src/chesscom` or `sync`. Always send the configured User-Agent. The server runs every player's sync through one queue in `syncScheduler.ts` for the same reason.
 - A synced month counts as complete only 2 days after it ended (`syncPlayer.ts`). Don't "optimize" this away: games arrive late.

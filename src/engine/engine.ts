@@ -78,10 +78,13 @@ export const createEngine = async (
   const readied = await ready;
   if (!readied.ok) return err(toEngineError(readied.error));
 
-  const search = async (fen: string): Promise<Result<PositionEval, EngineError>> => {
+  const search = async (
+    fen: string,
+    depth: number,
+  ): Promise<Result<PositionEval, EngineError>> => {
     const pending = collect((line) => line.startsWith("bestmove"));
     transport.send(`position fen ${fen}`);
-    transport.send(`go depth ${options.depth}`);
+    transport.send(`go depth ${depth}`);
     const output = await pending;
     if (!output.ok) return err(toEngineError(output.error));
     return ok({ lines: deepestLines(output.value) });
@@ -90,8 +93,8 @@ export const createEngine = async (
   let queue: Promise<unknown> = Promise.resolve();
   return ok({
     name,
-    analyze: (fen) => {
-      const run = queue.then(() => search(fen));
+    analyze: (fen, depth = options.depth) => {
+      const run = queue.then(() => search(fen, depth));
       queue = run;
       return run;
     },
