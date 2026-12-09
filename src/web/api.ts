@@ -1,15 +1,20 @@
 import type { z } from "zod";
 import {
   type GameDetail,
-  type GamesResponse,
+  type GamesPage,
+  type GamesQuery,
   gameDetailSchema,
-  gamesResponseSchema,
+  gamesPageSchema,
   problemSchema,
+  type RecentPlayers,
+  recentPlayersSchema,
   type Stats,
   type SyncSummaryDto,
   statsSchema,
   syncSummarySchema,
 } from "../shared/api.ts";
+
+export type GamesFilter = Omit<GamesQuery, "offset" | "limit">;
 
 const request = async <T>(
   path: string,
@@ -24,16 +29,45 @@ const request = async <T>(
   return schema.parse(await response.json());
 };
 
-export const fetchGames = (): Promise<GamesResponse> =>
-  request("/api/games", gamesResponseSchema);
+const player = (username: string) => `/api/players/${encodeURIComponent(username)}`;
 
-export const fetchGame = (uuid: string): Promise<GameDetail> =>
-  request(`/api/games/${encodeURIComponent(uuid)}`, gameDetailSchema);
+const queryString = (values: Record<string, string | number | undefined>) => {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(values)) {
+    if (value !== undefined && value !== "") params.set(key, String(value));
+  }
+  return params.toString();
+};
 
-export const analyzeGame = (uuid: string): Promise<GameDetail> =>
-  request(`/api/games/${encodeURIComponent(uuid)}/analyze`, gameDetailSchema, "POST");
+export const fetchRecentPlayers = (): Promise<RecentPlayers> =>
+  request("/api/players", recentPlayersSchema);
 
-export const syncGames = (): Promise<SyncSummaryDto> =>
-  request("/api/sync", syncSummarySchema, "POST");
+export const fetchGames = (
+  username: string,
+  filter: GamesFilter,
+  offset: number,
+): Promise<GamesPage> =>
+  request(
+    `${player(username)}/games?${queryString({ ...filter, offset })}`,
+    gamesPageSchema,
+  );
 
-export const fetchStats = (): Promise<Stats> => request("/api/stats", statsSchema);
+export const fetchGame = (username: string, uuid: string): Promise<GameDetail> =>
+  request(`${player(username)}/games/${encodeURIComponent(uuid)}`, gameDetailSchema);
+
+export const analyzeGame = (username: string, uuid: string): Promise<GameDetail> =>
+  request(
+    `${player(username)}/games/${encodeURIComponent(uuid)}/analyze`,
+    gameDetailSchema,
+    "POST",
+  );
+
+export const syncGames = (username: string, force: boolean): Promise<SyncSummaryDto> =>
+  request(
+    `${player(username)}/sync${force ? "?force=true" : ""}`,
+    syncSummarySchema,
+    "POST",
+  );
+
+export const fetchStats = (username: string): Promise<Stats> =>
+  request(`${player(username)}/stats`, statsSchema);

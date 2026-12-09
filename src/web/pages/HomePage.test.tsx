@@ -1,0 +1,91 @@
+import { screen } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
+import { HttpResponse, http } from "msw";
+import { describe, expect, it } from "vitest";
+import { renderApp } from "../testing/render.tsx";
+import { server } from "../testing/server.ts";
+
+const recents = (usernames: string[]) =>
+  http.get("*/api/players", () =>
+    HttpResponse.json({
+      players: usernames.map((username) => ({
+        username,
+        games: 3,
+        lastActiveAt: "2026-12-01T00:00:00.000Z",
+      })),
+    }),
+  );
+
+const playerPage = () =>
+  server.use(
+    http.get("*/api/players/:username/games", ({ params }) =>
+      HttpResponse.json({
+        username: String(params.username),
+        games: [],
+        total: 0,
+        nextOffset: null,
+      }),
+    ),
+    http.post("*/api/players/:username/sync", () =>
+      HttpResponse.json({ monthsFetched: 0, gamesStored: 0, gamesSkipped: 0 }),
+    ),
+  );
+
+describe("home page", () => {
+  it("lists recent players and opens one", async () => {
+    server.use(recents(["Player", "Rival"]));
+    playerPage();
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(await screen.findByTestId("recent-Rival"));
+
+    expect(await screen.findByRole("heading", { name: "Games by Rival" })).toBeVisible();
+  });
+
+  it("filters recent players while typing", async () => {
+    server.use(recents(["Player", "Rival"]));
+    const user = userEvent.setup();
+    renderApp();
+    await screen.findByTestId("recent-Player");
+
+    await user.type(screen.getByTestId("player-search"), "riv");
+
+    expect(screen.queryByTestId("recent-Player")).not.toBeInTheDocument();
+    expect(screen.getByTestId("recent-Rival")).toBeInTheDocument();
+  });
+
+  it("opens any username from a profile link", async () => {
+    server.use(recents([]));
+    playerPage();
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.type(
+      screen.getByTestId("player-search"),
+      "https://www.chess.com/member/Someone{Enter}",
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Games by someone" }),
+    ).toBeVisible();
+  });
+
+  it("rejects an invalid username", async () => {
+    server.use(recents([]));
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.type(screen.getByTestId("player-search"), "a b{Enter}");
+
+    expect(screen.getByTestId("invalid-username")).toBeInTheDocument();
+  });
+
+  it("explains the empty recent list", async () => {
+    server.use(recents([]));
+
+    renderApp();
+
+    expect(await screen.findByTestId("no-recent")).toBeInTheDocument();
+  });
+});

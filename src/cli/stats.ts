@@ -9,7 +9,8 @@ import { parseCli } from "./shared.ts";
 export const runStats = (args: string[]): number => {
   const cli = parseCli(args);
   if (!cli.ok) return cli.error;
-  const { username, dbPath } = cli.value.config;
+  const { username } = cli.value;
+  const { dbPath } = cli.value.config;
 
   const db = openDb(dbPath);
   const games = createGameStore(db).listGames(username);

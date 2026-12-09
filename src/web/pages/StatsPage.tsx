@@ -1,6 +1,7 @@
-import { Link } from "react-router";
+import { Link, useParams } from "react-router";
 import type { Stats } from "../../shared/api.ts";
 import { RatingTrend } from "../components/RatingTrend.tsx";
+import { paths } from "../paths.ts";
 import { useStats } from "../queries.ts";
 import { t } from "../strings.ts";
 
@@ -94,17 +95,22 @@ const StatsBody = ({ stats }: { stats: Stats }) => {
   );
 };
 
-export const StatsPage = () => {
-  const query = useStats();
+const StatsPageFor = ({ username }: { username: string }) => {
+  const query = useStats(username);
   return (
     <main>
-      <Link to="/" data-testid="back">
+      <Link to={paths.player(username)} data-testid="back">
         {t.back}
       </Link>
-      <h1>{t.statsTitle}</h1>
+      <h1>{t.statsTitle(username)}</h1>
       {query.isPending && <p data-testid="loading">{t.loading}</p>}
       {query.isError && <p role="alert">{t.loadFailed}</p>}
       {query.data && <StatsBody stats={query.data} />}
     </main>
   );
+};
+
+export const StatsPage = () => {
+  const { username } = useParams();
+  return username ? <StatsPageFor username={username} /> : null;
 };

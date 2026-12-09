@@ -7,13 +7,13 @@ import { renderApp } from "../testing/render.tsx";
 import { server } from "../testing/server.ts";
 
 const serveStats = (body = stats()) =>
-  server.use(http.get("*/api/stats", () => HttpResponse.json(body)));
+  server.use(http.get("*/api/players/me/stats", () => HttpResponse.json(body)));
 
 describe("stats page", () => {
   it("shows openings, phases and the time trouble comparison", async () => {
     serveStats();
 
-    renderApp("/stats");
+    renderApp("/p/me/stats");
 
     expect(await screen.findByTestId("totals")).toHaveTextContent("10 games, 4 analyzed");
     expect(screen.getByTestId("openings")).toHaveTextContent("French Defense");
@@ -30,7 +30,7 @@ describe("stats page", () => {
     const base = stats();
     serveStats({ ...base, totals: { ...base.totals, analyzed: 0 } });
 
-    renderApp("/stats");
+    renderApp("/p/me/stats");
 
     expect(await screen.findByTestId("need-analysis")).toBeInTheDocument();
     expect(screen.queryByTestId("phases")).not.toBeInTheDocument();
@@ -46,28 +46,36 @@ describe("stats page", () => {
       },
     });
 
-    renderApp("/stats");
+    renderApp("/p/me/stats");
 
     expect(await screen.findByTestId("time-trouble")).toHaveTextContent("No clock data");
   });
 
   it("shows an error when stats cannot be loaded", async () => {
-    server.use(http.get("*/api/stats", () => HttpResponse.error()));
+    server.use(http.get("*/api/players/me/stats", () => HttpResponse.error()));
 
-    renderApp("/stats");
+    renderApp("/p/me/stats");
 
     expect(await screen.findByRole("alert")).toBeInTheDocument();
   });
 
   it("is reachable from the games list", async () => {
     server.use(
-      http.get("*/api/games", () =>
-        HttpResponse.json({ username: "me", games: [summary()] }),
+      http.get("*/api/players/me/games", () =>
+        HttpResponse.json({
+          username: "me",
+          games: [summary()],
+          total: 1,
+          nextOffset: null,
+        }),
+      ),
+      http.post("*/api/players/me/sync", () =>
+        HttpResponse.json({ monthsFetched: 0, gamesStored: 0, gamesSkipped: 0 }),
       ),
     );
     serveStats();
     const user = userEvent.setup();
-    renderApp();
+    renderApp("/p/me");
 
     await user.click(await screen.findByTestId("stats-link"));
 

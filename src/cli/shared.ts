@@ -16,9 +16,10 @@ export type CliValues = {
   force?: boolean | undefined;
 };
 
-export type Cli = { config: Config; values: CliValues };
+export type ServeCli = { config: Config; values: CliValues };
+export type Cli = ServeCli & { username: string };
 
-export const parseCli = (args: string[]): Result<Cli, number> => {
+export const parseServeCli = (args: string[]): Result<ServeCli, number> => {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
@@ -51,5 +52,16 @@ export const parseCli = (args: string[]): Result<Cli, number> => {
   });
   if (config.ok) return ok({ config: config.value, values });
   for (const message of config.error) console.error(`error: ${message}`);
+  return err(2);
+};
+
+export const parseCli = (args: string[]): Result<Cli, number> => {
+  const cli = parseServeCli(args);
+  if (!cli.ok) return cli;
+  const { username } = cli.value.config;
+  if (username !== null) return ok({ ...cli.value, username });
+  console.error(
+    "error: username is required: pass it on the command line or set CHESS_REVIEW_USERNAME",
+  );
   return err(2);
 };

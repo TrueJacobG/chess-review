@@ -57,12 +57,12 @@ pnpm stats <your-username>
 Finally, open the web view:
 
 ```bash
-pnpm start <your-username>
+pnpm start
 ```
 
-This builds the UI and serves it at http://127.0.0.1:4173. The page lists your games. Open one to step through it with the arrow keys, jump to your next mistake, and see the engine's better move and line. Games you have not analyzed yet have an Analyze button, the sync button fetches new games without leaving the page, and the Stats page shows the same numbers as `pnpm stats` with a rating chart. The server listens on localhost only.
+This builds the UI and serves it at http://127.0.0.1:4173. Search any chess.com username or pick one of your recent players. Opening a player shows their games right away and checks chess.com for new ones in the background. Filter by time control, result, color, analysis or opponent; more games load as you scroll. Open a game to step through it with the arrow keys, jump to your next mistake, and see the engine's better move and line. Each player has a Stats page with the same numbers as `pnpm stats` and a rating chart. `pnpm start <your-username>` prints a link straight to your games. The server listens on localhost only.
 
-For UI development run `pnpm serve <username>` in one terminal and `pnpm dev:web` in another. The dev server proxies `/api` to the first.
+For UI development run `pnpm serve` in one terminal and `pnpm dev:web` in another. The dev server proxies `/api` to the first.
 
 ## Configuration
 
@@ -70,7 +70,7 @@ Everything has a default. Override it with a flag or an environment variable. Fl
 
 | Setting | Flag | Environment variable | Default |
 |---|---|---|---|
-| chess.com username or profile link | first argument | `CHESS_REVIEW_USERNAME` | required |
+| chess.com username or profile link | first argument | `CHESS_REVIEW_USERNAME` | required, except for `serve` |
 | Database file | `--db <path>` | `CHESS_REVIEW_DB` | `data/chess-review.db` |
 | Contact added to the User-Agent | `--contact <text>` | `CHESS_REVIEW_CONTACT` | none |
 | Stockfish binary | `--engine <path>` | `CHESS_REVIEW_ENGINE` | `stockfish` on your PATH |
@@ -139,11 +139,12 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). AI coding agents should start with [AGEN
 
 | Method | Path | Returns |
 |---|---|---|
-| GET | `/api/games` | your games, newest first |
-| GET | `/api/games/:uuid` | one game and its review, or `review: null` |
-| POST | `/api/games/:uuid/analyze` | runs Stockfish, stores and returns the review |
-| GET | `/api/stats` | openings, phases, time trouble, rating trend |
-| POST | `/api/sync` | downloads new games from chess.com |
+| GET | `/api/players` | recently synced players, most recently active first |
+| GET | `/api/players/:username/games` | one page of the player's games, newest first. Query: `offset`, `limit` (max 100), `timeClass`, `result`, `color`, `analyzed` (`yes`/`no`), `opponent` |
+| GET | `/api/players/:username/games/:uuid` | one game and its review, or `review: null` |
+| POST | `/api/players/:username/games/:uuid/analyze` | runs Stockfish, stores and returns the review |
+| GET | `/api/players/:username/stats` | openings, phases, time trouble, rating trend |
+| POST | `/api/players/:username/sync` | downloads new games from chess.com, at most once per 10 minutes per player unless `?force=true` |
 
 Errors are `application/problem+json` with a `type` like `urn:chess-review:engine-missing`.
 
