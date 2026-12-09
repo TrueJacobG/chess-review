@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { analyzeGame, fetchGame, fetchGames, syncGames } from "./api.ts";
+import { analyzeGame, fetchGame, fetchGames, fetchStats, syncGames } from "./api.ts";
 import { t } from "./strings.ts";
 
 const STALE_MS = 30_000;
@@ -38,3 +38,6 @@ export const useSync = () => {
     onSuccess: () => client.invalidateQueries({ queryKey: gamesKey }),
   });
 };
+
+export const useStats = () =>
+  useQuery({ queryKey: ["stats"], queryFn: fetchStats, staleTime: STALE_MS });

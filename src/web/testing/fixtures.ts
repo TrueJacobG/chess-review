@@ -1,4 +1,4 @@
-import type { GameDetail, GameSummary, MoveReviewDto } from "../../shared/api.ts";
+import type { GameDetail, GameSummary, MoveReviewDto, Stats } from "../../shared/api.ts";
 
 export const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const AFTER_E4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
@@ -86,5 +86,42 @@ export const detail = (overrides: Partial<GameDetail> = {}): GameDetail => ({
     accuracy: { white: 70.5, black: 88 },
     moves: reviewedMoves(),
   },
+  ...overrides,
+});
+
+export const stats = (overrides: Partial<Stats> = {}): Stats => ({
+  totals: { games: 10, wins: 6, draws: 1, losses: 3, averageAccuracy: 77.5, analyzed: 4 },
+  openings: [
+    {
+      color: "b",
+      name: "French Defense",
+      games: 5,
+      wins: 3,
+      draws: 0,
+      losses: 2,
+      averageAccuracy: 80.1,
+    },
+  ],
+  phases: [
+    { phase: "opening", moves: 40, winPointsLost: 90, averageLoss: 2.25, blunders: 1 },
+    {
+      phase: "middlegame",
+      moves: 59,
+      winPointsLost: 126,
+      averageLoss: 2.14,
+      blunders: 2,
+    },
+    { phase: "endgame", moves: 0, winPointsLost: 0, averageLoss: null, blunders: 0 },
+  ],
+  timeTrouble: {
+    thresholdSeconds: 30,
+    low: { moves: 10, errors: 2 },
+    normal: { moves: 100, errors: 2 },
+  },
+  ratingTrend: [
+    { playedAt: "2026-01-01T00:00:00.000Z", timeClass: "rapid", rating: 900 },
+    { playedAt: "2026-02-01T00:00:00.000Z", timeClass: "rapid", rating: 950 },
+    { playedAt: "2026-02-02T00:00:00.000Z", timeClass: "blitz", rating: 600 },
+  ],
   ...overrides,
 });

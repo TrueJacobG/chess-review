@@ -2,7 +2,7 @@
 
 Review your own chess.com games on your own machine. Download your history once, analyze it with Stockfish, and see where you lose points. No account, no upload, no cloud: your games stay in a SQLite file next to the project.
 
-> Status: early. Syncing, Stockfish analysis and the local web view work today. Cross-game stats are next (see the [roadmap](#roadmap)).
+> Status: early. Syncing, Stockfish analysis, the local web view and cross-game stats all work today.
 
 ## What you get
 
@@ -12,7 +12,7 @@ Review your own chess.com games on your own machine. Download your history once,
 | Re-sync that only fetches new games | Available |
 | Per-move review with Stockfish (best, inaccuracy, mistake, blunder) and accuracy per game | Available |
 | Local web view with board, eval graph and hints | Available |
-| Stats across games: openings, weak phases, time-trouble blunders | Planned |
+| Stats across games: openings, weak phases, time-trouble mistakes, rating trend | Available |
 
 ## Requirements
 
@@ -48,13 +48,19 @@ pnpm analyze <your-username> --all
 
 Each game prints your accuracy, the opponent's, and how many blunders, mistakes and inaccuracies you made. A game takes about a minute on a recent laptop at the default depth. Results are saved, so a game is analyzed once.
 
+See the patterns across games:
+
+```bash
+pnpm stats <your-username>
+```
+
 Finally, open the web view:
 
 ```bash
 pnpm start <your-username>
 ```
 
-This builds the UI and serves it at http://127.0.0.1:4173. The page lists your games. Open one to step through it with the arrow keys, jump to your next mistake, and see the engine's better move and line. Games you have not analyzed yet have an Analyze button, and the sync button fetches new games without leaving the page. The server listens on localhost only.
+This builds the UI and serves it at http://127.0.0.1:4173. The page lists your games. Open one to step through it with the arrow keys, jump to your next mistake, and see the engine's better move and line. Games you have not analyzed yet have an Analyze button, the sync button fetches new games without leaving the page, and the Stats page shows the same numbers as `pnpm stats` with a rating chart. The server listens on localhost only.
 
 For UI development run `pnpm serve <username>` in one terminal and `pnpm dev:web` in another. The dev server proxies `/api` to the first.
 
@@ -103,6 +109,15 @@ node --env-file=.env --import tsx src/cli/main.ts sync
 - Positions that are already checkmate or a dead draw are scored without the engine.
 - Clock times from the game are stored for the time-trouble stats coming later.
 
+## How the stats work
+
+- **Openings**: grouped by the opening family in chess.com's own `ECOUrl` header (for example "Sicilian Defense"), separately for white and black. Shows the ten you play most, with your record and accuracy.
+- **Where you lose points**: for each of your moves in analyzed games, the win chance you gave up compared with the engine's best move, averaged per phase. Opening is the first ten moves, endgame is six or fewer knights, bishops, rooks and queens left, everything else is middlegame.
+- **Time trouble**: your mistakes and blunders with under 30 seconds on the clock compared with the rest. Needs clock data, which chess.com includes for live games.
+- **Rating**: your rating after each game, one line per time control.
+
+Move-level stats only cover games you analyzed. Run `pnpm analyze <username> --all` once to cover your history.
+
 ## Privacy
 
 Nothing leaves your machine except requests to `api.chess.com` for the username you give. There is no telemetry. The database lives wherever `--db` points and is git-ignored by default.
@@ -112,7 +127,7 @@ Nothing leaves your machine except requests to `api.chess.com` for the username 
 1. Sync from chess.com into SQLite (done)
 2. Stockfish analysis from the CLI: per-move classification, accuracy, best lines (done)
 3. Local web view: board, eval graph, hints (done)
-4. Cross-game stats: openings, phases, time trouble
+4. Cross-game stats: openings, phases, time trouble (done)
 
 ## Development
 

@@ -5,7 +5,9 @@ import {
   gameDetailSchema,
   gamesResponseSchema,
   problemSchema,
+  type Stats,
   type SyncSummaryDto,
+  statsSchema,
   syncSummarySchema,
 } from "../shared/api.ts";
 
@@ -33,3 +35,5 @@ export const analyzeGame = (uuid: string): Promise<GameDetail> =>
 
 export const syncGames = (): Promise<SyncSummaryDto> =>
   request("/api/sync", syncSummarySchema, "POST");
+
+export const fetchStats = (): Promise<Stats> => request("/api/stats", statsSchema);
