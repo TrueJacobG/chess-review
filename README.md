@@ -2,7 +2,7 @@
 
 Review your own chess.com games on your own machine. Download your history once, analyze it with Stockfish, and see where you lose points. No account, no upload, no cloud: your games stay in a SQLite file next to the project.
 
-> Status: early. Syncing and Stockfish analysis from the command line work today. The web view and cross-game stats are next (see the [roadmap](#roadmap)).
+> Status: early. Syncing, Stockfish analysis and the local web view work today. Cross-game stats are next (see the [roadmap](#roadmap)).
 
 ## What you get
 
@@ -11,7 +11,7 @@ Review your own chess.com games on your own machine. Download your history once,
 | Download your full chess.com history into a local database | Available |
 | Re-sync that only fetches new games | Available |
 | Per-move review with Stockfish (best, inaccuracy, mistake, blunder) and accuracy per game | Available |
-| Local web view with board, eval graph and hints | Planned |
+| Local web view with board, eval graph and hints | Available |
 | Stats across games: openings, weak phases, time-trouble blunders | Planned |
 
 ## Requirements
@@ -48,6 +48,16 @@ pnpm analyze <your-username> --all
 
 Each game prints your accuracy, the opponent's, and how many blunders, mistakes and inaccuracies you made. A game takes about a minute on a recent laptop at the default depth. Results are saved, so a game is analyzed once.
 
+Finally, open the web view:
+
+```bash
+pnpm start <your-username>
+```
+
+This builds the UI and serves it at http://127.0.0.1:4173. The page lists your games. Open one to step through it with the arrow keys, jump to your next mistake, and see the engine's better move and line. Games you have not analyzed yet have an Analyze button, and the sync button fetches new games without leaving the page. The server listens on localhost only.
+
+For UI development run `pnpm serve <username>` in one terminal and `pnpm dev:web` in another. The dev server proxies `/api` to the first.
+
 ## Configuration
 
 Everything has a default. Override it with a flag or an environment variable. Flags win.
@@ -58,6 +68,7 @@ Everything has a default. Override it with a flag or an environment variable. Fl
 | Database file | `--db <path>` | `CHESS_REVIEW_DB` | `data/chess-review.db` |
 | Contact added to the User-Agent | `--contact <text>` | `CHESS_REVIEW_CONTACT` | none |
 | Stockfish binary | `--engine <path>` | `CHESS_REVIEW_ENGINE` | `stockfish` on your PATH |
+| Web view port | `--port <n>` | `CHESS_REVIEW_PORT` | 4173 |
 | Search depth (1-40) | `--depth <n>` | `CHESS_REVIEW_DEPTH` | 18 |
 | Engine threads | `--threads <n>` | `CHESS_REVIEW_THREADS` | cpus minus 2, at most 8 |
 | Engine memory in MB | `--hash <mb>` | `CHESS_REVIEW_HASH_MB` | 512 |
@@ -100,7 +111,7 @@ Nothing leaves your machine except requests to `api.chess.com` for the username 
 
 1. Sync from chess.com into SQLite (done)
 2. Stockfish analysis from the CLI: per-move classification, accuracy, best lines (done)
-3. Local web view: board, eval graph, hints
+3. Local web view: board, eval graph, hints (done)
 4. Cross-game stats: openings, phases, time trouble
 
 ## Development
