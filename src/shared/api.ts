@@ -157,6 +157,7 @@ export const problemSchema = z.object({
   status: z.number(),
 });
 
+export type Classification = z.infer<typeof classificationSchema>;
 export type AnalysisStatus = z.infer<typeof analysisStatusSchema>;
 export type LineMove = z.infer<typeof lineMoveSchema>;
 export type MoveReviewDto = z.infer<typeof moveReviewSchema>;

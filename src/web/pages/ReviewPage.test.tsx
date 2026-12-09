@@ -47,17 +47,91 @@ describe("review page for an analyzed game", () => {
     expect(screen.queryByTestId("toggle-best")).not.toBeInTheDocument();
   });
 
-  it("toggles between the played and the best move", async () => {
+  it("plays through the engine line and returns to the game", async () => {
     serveGame();
     const user = userEvent.setup();
     renderApp(gameRoute);
     await user.click(await screen.findByTestId("move-3"));
 
-    await user.click(screen.getByTestId("toggle-best"));
-    expect(screen.getByTestId("toggle-best")).toHaveTextContent("Show played move");
+    await user.click(screen.getByTestId("play-line"));
+    expect(screen.getByTestId("line-panel")).toHaveTextContent("instead of 2. Qh5");
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByTestId("line-step-1")).toHaveAttribute("aria-current", "step");
+    expect(screen.getByTestId("line-step-2")).toHaveTextContent("Nc6");
 
-    await user.click(screen.getByTestId("toggle-best"));
-    expect(screen.getByTestId("toggle-best")).toHaveTextContent("Show best move");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByTestId("line-panel")).not.toBeInTheDocument();
+    expect(screen.getByTestId("move-3")).toHaveAttribute("aria-current", "step");
+  });
+
+  it("offers no engine line for a good move", async () => {
+    serveGame();
+    const user = userEvent.setup();
+    renderApp(gameRoute);
+
+    await user.click(await screen.findByTestId("move-2"));
+
+    expect(screen.queryByTestId("play-line")).not.toBeInTheDocument();
+  });
+
+  it("counts each side's move quality", async () => {
+    serveGame();
+
+    renderApp(gameRoute);
+
+    expect(await screen.findByTestId("count-mistake")).toHaveTextContent("Mistake10");
+    expect(screen.getByTestId("count-good")).toHaveTextContent("Good01");
+  });
+
+  it("shows the evaluation of the selected position", async () => {
+    serveGame();
+    const user = userEvent.setup();
+    renderApp(gameRoute);
+    await screen.findByTestId("move-1");
+
+    await user.keyboard("{End}");
+
+    expect(screen.getByTestId("move-3")).toHaveAttribute("aria-current", "step");
+    expect(screen.getByTestId("eval-score")).toHaveTextContent("-0.60");
+    expect(screen.getByTestId("eval-bar")).toHaveAttribute("data-white-win", "32");
+    await user.keyboard("{Home}");
+    expect(screen.getByTestId("eval-score")).toHaveTextContent("+0.20");
+  });
+
+  it("flips the board with the button and the f key", async () => {
+    serveGame();
+    const user = userEvent.setup();
+    renderApp(gameRoute);
+    await screen.findByTestId("board");
+
+    const before = screen.getByTestId("board").innerHTML;
+    await user.click(screen.getByTestId("flip"));
+    const flipped = screen.getByTestId("board").innerHTML;
+    await user.keyboard("f");
+
+    expect(flipped).not.toBe(before);
+    expect(screen.getByTestId("board").innerHTML).toBe(before);
+  });
+
+  it("steps with the board buttons", async () => {
+    serveGame();
+    const user = userEvent.setup();
+    renderApp(gameRoute);
+
+    await user.click(await screen.findByTestId("end"));
+    await user.click(screen.getByTestId("prev"));
+
+    expect(screen.getByTestId("move-2")).toHaveAttribute("aria-current", "step");
+  });
+
+  it("jumps back to the player's previous mistake", async () => {
+    serveGame();
+    const user = userEvent.setup();
+    renderApp(gameRoute);
+
+    await user.click(await screen.findByTestId("prev-mistake"));
+
+    expect(screen.getByTestId("move-3")).toHaveAttribute("aria-current", "step");
   });
 
   it("jumps to the player's next mistake", async () => {

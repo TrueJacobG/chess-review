@@ -16,13 +16,18 @@ const tryMove = (board: Chess, uci: string) => {
   }
 };
 
-export const lineToSan = (fen: string, uciMoves: string[], limit = 6): string[] => {
+export type LineStep = { san: string; uci: string; fenAfter: string };
+
+export const playLine = (fen: string, uciMoves: string[]): LineStep[] => {
   const board = new Chess(fen);
-  const san: string[] = [];
-  for (const uci of uciMoves.slice(0, limit)) {
+  const steps: LineStep[] = [];
+  for (const uci of uciMoves) {
     const played = tryMove(board, uci);
     if (!played) break;
-    san.push(played.san);
+    steps.push({ san: played.san, uci, fenAfter: board.fen() });
   }
-  return san;
+  return steps;
 };
+
+export const lineToSan = (fen: string, uciMoves: string[], limit = 6): string[] =>
+  playLine(fen, uciMoves.slice(0, limit)).map((step) => step.san);

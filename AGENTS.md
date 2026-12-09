@@ -58,7 +58,7 @@ Dependency direction: `cli` and `server` depend on everything below them. `analy
 - Validate outside data with Zod: chess.com responses, DB JSON columns, API responses in the web client.
 - No comments except a short module header or `TODO:`. Reasoning goes in the commit message.
 - Don't use mutating array methods on shared data. Prefer `toSorted`, `slice`, `flatMap`.
-- Web: every user-visible string lives in `src/web/strings.ts`. No derived state in effects. Every query has loading, empty and error states. Select by `data-testid` in tests.
+- Web: Tailwind v4 (`@tailwindcss/vite`). Design tokens (`bg-page`, `bg-surface`, `border-line`, `text-muted`, `text-accent`, classification colors) are defined in `styles.css` and switch with `prefers-color-scheme`. Shared primitives (`Button`, `Card`, `Chip`, `Shell`) live in `components/ui.tsx`. Every user-visible string lives in `src/web/strings.ts`. No derived state in effects. Every query has loading, empty and error states. Select by `data-testid` in tests.
 
 ## Testing
 
