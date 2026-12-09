@@ -2,7 +2,7 @@
 
 Review your own chess.com games on your own machine. Download your history once, analyze it with Stockfish, and see where you lose points. No account, no upload, no cloud: your games stay in a SQLite file next to the project.
 
-> Status: early. Syncing your games works today. Engine analysis, the web view and cross-game stats are next (see the [roadmap](#roadmap)).
+> Status: early. Syncing and Stockfish analysis from the command line work today. The web view and cross-game stats are next (see the [roadmap](#roadmap)).
 
 ## What you get
 
@@ -10,7 +10,7 @@ Review your own chess.com games on your own machine. Download your history once,
 |---|---|
 | Download your full chess.com history into a local database | Available |
 | Re-sync that only fetches new games | Available |
-| Per-move review with Stockfish (best, inaccuracy, mistake, blunder) | Planned |
+| Per-move review with Stockfish (best, inaccuracy, mistake, blunder) and accuracy per game | Available |
 | Local web view with board, eval graph and hints | Planned |
 | Stats across games: openings, weak phases, time-trouble blunders | Planned |
 
@@ -19,8 +19,7 @@ Review your own chess.com games on your own machine. Download your history once,
 - [Node.js](https://nodejs.org) 22 or newer
 - [pnpm](https://pnpm.io)
 - A chess.com account (public profile, no password needed)
-
-Stockfish will be needed from the analysis milestone on. On macOS: `brew install stockfish`.
+- [Stockfish](https://stockfishchess.org/download/) for analysis. macOS: `brew install stockfish`. Ubuntu: `sudo apt install stockfish`. Windows: download it and pass `--engine <path>`.
 
 ## Quick start
 
@@ -39,6 +38,16 @@ pnpm sync https://www.chess.com/member/<your-username>
 
 The first run walks through every month of your history, one request at a time, and prints progress. Run it again whenever you want fresh games. Past months are skipped, and the current month is refetched until it is safely complete.
 
+Then review games with Stockfish:
+
+```bash
+pnpm analyze <your-username>              # your 5 newest games
+pnpm analyze <your-username> --last 20
+pnpm analyze <your-username> --all
+```
+
+Each game prints your accuracy, the opponent's, and how many blunders, mistakes and inaccuracies you made. A game takes about a minute on a recent laptop at the default depth. Results are saved, so a game is analyzed once.
+
 ## Configuration
 
 Everything has a default. Override it with a flag or an environment variable. Flags win.
@@ -48,6 +57,12 @@ Everything has a default. Override it with a flag or an environment variable. Fl
 | chess.com username or profile link | first argument | `CHESS_REVIEW_USERNAME` | required |
 | Database file | `--db <path>` | `CHESS_REVIEW_DB` | `data/chess-review.db` |
 | Contact added to the User-Agent | `--contact <text>` | `CHESS_REVIEW_CONTACT` | none |
+| Stockfish binary | `--engine <path>` | `CHESS_REVIEW_ENGINE` | `stockfish` on your PATH |
+| Search depth (1-40) | `--depth <n>` | `CHESS_REVIEW_DEPTH` | 18 |
+| Engine threads | `--threads <n>` | `CHESS_REVIEW_THREADS` | cpus minus 2, at most 8 |
+| Engine memory in MB | `--hash <mb>` | `CHESS_REVIEW_HASH_MB` | 512 |
+
+`analyze` also takes `--last <n>`, `--all`, `--uuid <id>` and `--force` (redo games already analyzed). Games analyzed at a lower depth than you ask for are redone automatically.
 
 chess.com asks API users to identify themselves. The default User-Agent names this project. If you sync often, add `--contact` with your email or site so chess.com can reach you.
 
@@ -69,14 +84,22 @@ node --env-file=.env --import tsx src/cli/main.ts sync
 - A month counts as complete once it was fetched at least two days after it ended. Anything earlier is fetched again next time, so late-arriving games are not lost.
 - If chess.com answers 429 (too many requests) the sync stops, keeps every month it finished, and resumes from there next run.
 
+## How analysis works
+
+- Stockfish evaluates every position of the game once. Scores are turned into a win probability with the same curve Lichess uses, so a one pawn edge is about 59%.
+- A move is rated by how much win probability it cost you compared with the engine's best move: **best** (the engine's choice), **good** (lost under 10 points), **inaccuracy** (10 to 20), **mistake** (20 to 30), **blunder** (30 or more).
+- Per-move and per-game accuracy follow the Lichess formulas. Your number will be close to, but not identical with, chess.com's Game Review accuracy.
+- Positions that are already checkmate or a dead draw are scored without the engine.
+- Clock times from the game are stored for the time-trouble stats coming later.
+
 ## Privacy
 
 Nothing leaves your machine except requests to `api.chess.com` for the username you give. There is no telemetry. The database lives wherever `--db` points and is git-ignored by default.
 
 ## Roadmap
 
-1. Sync from chess.com into SQLite (this release)
-2. Stockfish analysis from the CLI: per-move classification, accuracy, best lines
+1. Sync from chess.com into SQLite (done)
+2. Stockfish analysis from the CLI: per-move classification, accuracy, best lines (done)
 3. Local web view: board, eval graph, hints
 4. Cross-game stats: openings, phases, time trouble
 

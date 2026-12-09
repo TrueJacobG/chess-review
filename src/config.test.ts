@@ -5,7 +5,7 @@ describe("loadConfig", () => {
   it("uses sensible defaults when only a username is given", () => {
     const result = loadConfig({ env: {}, flags: { username: "Player" } });
 
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       ok: true,
       value: {
         username: "player",

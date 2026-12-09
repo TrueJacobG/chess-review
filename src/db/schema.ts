@@ -1,4 +1,6 @@
+import { sql } from "drizzle-orm";
 import {
+  check,
   index,
   integer,
   primaryKey,
@@ -38,4 +40,40 @@ export const syncedMonths = sqliteTable(
     fetchedAt: text("fetched_at").notNull(),
   },
   (table) => [primaryKey({ columns: [table.player, table.month] })],
+);
+
+export const gameReviews = sqliteTable("game_reviews", {
+  gameUuid: text("game_uuid")
+    .primaryKey()
+    .references(() => games.uuid, { onDelete: "cascade" }),
+  engine: text("engine").notNull(),
+  depth: integer("depth").notNull(),
+  analyzedAt: text("analyzed_at").notNull(),
+  accuracyWhite: real("accuracy_white"),
+  accuracyBlack: real("accuracy_black"),
+});
+
+export const moveReviews = sqliteTable(
+  "move_reviews",
+  {
+    gameUuid: text("game_uuid")
+      .notNull()
+      .references(() => games.uuid, { onDelete: "cascade" }),
+    ply: integer("ply").notNull(),
+    color: text("color").notNull(),
+    classification: text("classification").notNull(),
+    winDrop: real("win_drop").notNull(),
+    accuracy: real("accuracy").notNull(),
+    clockSeconds: real("clock_seconds"),
+    detail: text("detail", { mode: "json" }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.gameUuid, table.ply] }),
+    index("move_reviews_classification_idx").on(table.classification),
+    check("move_reviews_color_check", sql`${table.color} in ('w', 'b')`),
+    check(
+      "move_reviews_classification_check",
+      sql`${table.classification} in ('best', 'good', 'inaccuracy', 'mistake', 'blunder')`,
+    ),
+  ],
 );
