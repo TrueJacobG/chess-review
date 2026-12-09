@@ -12,7 +12,7 @@ Commands:
   sync      Download your games from chess.com into a local database
   analyze   Review games with Stockfish (default: your 5 newest games)
   stats     Openings, where you lose points, time trouble, rating trend
-  serve     Open the local web view (board, eval graph, hints)
+  serve     Open the local web view for any player (username optional)
 
 Common options:
   --db <path>        Database file (default: data/chess-review.db)

@@ -60,12 +60,7 @@ describe("loadConfig", () => {
       flags: {},
     });
 
-    expect(result).toEqual({
-      ok: false,
-      error: [
-        "username is required: pass it on the command line or set CHESS_REVIEW_USERNAME",
-      ],
-    });
+    expect(result.ok && result.value.username).toBeNull();
   });
 
   it.each(["ab", "has space", "../etc/passwd", "a".repeat(26), "emoji🙂name"])(

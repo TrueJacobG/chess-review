@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { game } from "../testing/fixtures.ts";
 import { createGameStore, type GameStore } from "./gameStore.ts";
 import { openDb } from "./open.ts";
+import { createReviewStore } from "./reviewStore.ts";
 
 const fetchedAt = new Date("2024-03-15T10:00:00.000Z");
 
@@ -65,5 +66,56 @@ describe("game store", () => {
     store.saveMonth("opponent", "2024-01", [], later);
 
     expect(store.syncedMonths("opponent").get("2024-01")).toEqual(later);
+  });
+});
+
+describe("game store lookups", () => {
+  const at = (iso: string) => new Date(iso);
+
+  it("finds a game by uuid and answers null for an unknown one", () => {
+    const store = createGameStore(openDb(":memory:"));
+    store.saveMonth("player", "2024-01", [game()], fetchedAt);
+
+    expect(store.getGame(game().uuid)).toEqual(game());
+    expect(store.getGame("nope")).toBeNull();
+  });
+
+  it("lists synced players, most recently active first, with their game counts", () => {
+    const db = openDb(":memory:");
+    const store = createGameStore(db);
+    store.saveMonth("player", "2024-01", [game()], at("2024-03-01T00:00:00.000Z"));
+    store.saveMonth(
+      "rival",
+      "2024-01",
+      [
+        game({ uuid: "r1", white: { username: "Rival", rating: 1, result: "win" } }),
+        game({
+          uuid: "r2",
+          white: { username: "Other", rating: 1, result: "win" },
+          black: { username: "Rival", rating: 1, result: "lose" },
+        }),
+      ],
+      at("2024-02-01T00:00:00.000Z"),
+    );
+    createReviewStore(db).saveReview(
+      "r1",
+      { moves: [], accuracy: { white: null, black: null } },
+      { engine: "Fake", depth: 12, analyzedAt: at("2024-04-01T00:00:00.000Z") },
+    );
+
+    const recent = store.recentPlayers(10);
+
+    expect(recent).toEqual([
+      { username: "Rival", games: 2, lastActiveAt: at("2024-04-01T00:00:00.000Z") },
+      { username: "Player", games: 1, lastActiveAt: at("2024-03-01T00:00:00.000Z") },
+    ]);
+  });
+
+  it("limits the recent players list", () => {
+    const store = createGameStore(openDb(":memory:"));
+    store.saveMonth("player", "2024-01", [game()], fetchedAt);
+    store.saveMonth("opponent", "2024-01", [game()], fetchedAt);
+
+    expect(store.recentPlayers(1)).toHaveLength(1);
   });
 });

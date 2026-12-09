@@ -21,6 +21,7 @@ const steadyEngine: Engine = {
 };
 
 const build = (options: { engine?: EngineError; syncError?: "not-found" } = {}) => {
+  const synced: string[] = [];
   const db = openDb(":memory:");
   const games = createGameStore(db);
   games.saveMonth(
@@ -33,19 +34,22 @@ const build = (options: { engine?: EngineError; syncError?: "not-found" } = {}) 
     options.engine ? err(options.engine) : ok(steadyEngine),
   );
   const app = createApp({
-    username: "Player",
     games,
     reviews: createReviewStore(db),
     engine,
     depth: 18,
     now,
-    sync: async () =>
-      options.syncError
+    sync: async (username) => {
+      synced.push(username);
+      return options.syncError
         ? err(options.syncError)
-        : ok({ monthsFetched: 2, gamesStored: 5, gamesSkipped: 1 }),
+        : ok({ monthsFetched: 2, gamesStored: 5, gamesSkipped: 1 });
+    },
   });
-  return app;
+  return Object.assign(app, { synced });
 };
+
+const base = "/api/players/Player";
 
 describe("api", () => {
   let app: ReturnType<typeof build>;
@@ -56,11 +60,12 @@ describe("api", () => {
   afterEach(() => app.close());
 
   it("lists games newest first with the player's view", async () => {
-    const response = await app.inject({ method: "GET", url: "/api/games" });
+    const response = await app.inject({ method: "GET", url: `${base}/games` });
 
     const body = response.json();
     expect(response.statusCode).toBe(200);
-    expect(body.username).toBe("Player");
+    expect(body.username).toBe("player");
+    expect(body).toMatchObject({ total: 2, nextOffset: null });
     expect(body.games.map((g: { uuid: string }) => g.uuid)).toEqual([
       "newer",
       game().uuid,
@@ -75,7 +80,7 @@ describe("api", () => {
   it("returns a game without a review before analysis", async () => {
     const response = await app.inject({
       method: "GET",
-      url: `/api/games/${game().uuid}`,
+      url: `${base}/games/${game().uuid}`,
     });
 
     expect(response.statusCode).toBe(200);
@@ -83,7 +88,7 @@ describe("api", () => {
   });
 
   it("answers 404 problem details for an unknown game", async () => {
-    const response = await app.inject({ method: "GET", url: "/api/games/nope" });
+    const response = await app.inject({ method: "GET", url: `${base}/games/nope` });
 
     expect(response.statusCode).toBe(404);
     expect(response.headers["content-type"]).toContain("application/problem+json");
@@ -93,14 +98,17 @@ describe("api", () => {
   it("analyzes a game and then serves the stored review", async () => {
     const analyzed = await app.inject({
       method: "POST",
-      url: `/api/games/${game().uuid}/analyze`,
+      url: `${base}/games/${game().uuid}/analyze`,
     });
-    const fetched = await app.inject({ method: "GET", url: `/api/games/${game().uuid}` });
+    const fetched = await app.inject({
+      method: "GET",
+      url: `${base}/games/${game().uuid}`,
+    });
 
     expect(analyzed.statusCode).toBe(200);
     expect(analyzed.json().review).toMatchObject({ engine: "Fake 1", depth: 18 });
     expect(fetched.json().review.moves).toHaveLength(7);
-    const listed = await app.inject({ method: "GET", url: "/api/games" });
+    const listed = await app.inject({ method: "GET", url: `${base}/games` });
     expect(
       listed.json().games.find((g: { uuid: string }) => g.uuid === game().uuid),
     ).toMatchObject({
@@ -109,15 +117,18 @@ describe("api", () => {
   });
 
   it("answers 404 when analyzing an unknown game", async () => {
-    const response = await app.inject({ method: "POST", url: "/api/games/nope/analyze" });
+    const response = await app.inject({
+      method: "POST",
+      url: `${base}/games/nope/analyze`,
+    });
 
     expect(response.statusCode).toBe(404);
   });
 
   it("reports stats that include analyzed games", async () => {
-    await app.inject({ method: "POST", url: `/api/games/${game().uuid}/analyze` });
+    await app.inject({ method: "POST", url: `${base}/games/${game().uuid}/analyze` });
 
-    const response = await app.inject({ method: "GET", url: "/api/stats" });
+    const response = await app.inject({ method: "GET", url: `${base}/stats` });
 
     expect(response.statusCode).toBe(200);
     expect(response.json().totals).toMatchObject({ games: 2, analyzed: 1 });
@@ -125,7 +136,7 @@ describe("api", () => {
   });
 
   it("returns the sync summary", async () => {
-    const response = await app.inject({ method: "POST", url: "/api/sync" });
+    const response = await app.inject({ method: "POST", url: `${base}/sync` });
 
     expect(response.json()).toEqual({
       monthsFetched: 2,
@@ -135,13 +146,84 @@ describe("api", () => {
   });
 });
 
+describe("players api", () => {
+  it("lists recently synced players", async () => {
+    const app = build();
+
+    const response = await app.inject({ method: "GET", url: "/api/players" });
+
+    expect(response.json()).toEqual({
+      players: [{ username: "Player", games: 2, lastActiveAt: now().toISOString() }],
+    });
+    await app.close();
+  });
+
+  it("pages and filters a player's games", async () => {
+    const app = build();
+
+    const response = await app.inject({
+      method: "GET",
+      url: `${base}/games?limit=1&analyzed=no`,
+    });
+
+    expect(response.json()).toMatchObject({
+      games: [{ uuid: "newer" }],
+      total: 2,
+      nextOffset: 1,
+    });
+    await app.close();
+  });
+
+  it("rejects invalid filters", async () => {
+    const app = build();
+
+    const response = await app.inject({ method: "GET", url: `${base}/games?limit=0` });
+
+    expect(response.statusCode).toBe(400);
+    await app.close();
+  });
+
+  it("rejects an invalid username", async () => {
+    const app = build();
+
+    const response = await app.inject({ method: "GET", url: "/api/players/a/games" });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ type: "urn:chess-review:invalid-username" });
+    await app.close();
+  });
+
+  it("does not show a game through a player who did not play it", async () => {
+    const app = build();
+
+    const response = await app.inject({
+      method: "GET",
+      url: `/api/players/someone/games/${game().uuid}`,
+    });
+
+    expect(response.statusCode).toBe(404);
+    await app.close();
+  });
+
+  it("syncs a player at most once per interval unless forced", async () => {
+    const app = build();
+
+    await app.inject({ method: "POST", url: `${base}/sync` });
+    await app.inject({ method: "POST", url: `${base}/sync` });
+    await app.inject({ method: "POST", url: `${base}/sync?force=true` });
+
+    expect(app.synced).toEqual(["player", "player"]);
+    await app.close();
+  });
+});
+
 describe("api failures", () => {
   it("reports a missing Stockfish as 503", async () => {
     const app = build({ engine: "not-found" });
 
     const response = await app.inject({
       method: "POST",
-      url: `/api/games/${game().uuid}/analyze`,
+      url: `${base}/games/${game().uuid}/analyze`,
     });
 
     expect(response.statusCode).toBe(503);
@@ -152,7 +234,7 @@ describe("api failures", () => {
   it("maps an unknown chess.com user to 404 on sync", async () => {
     const app = build({ syncError: "not-found" });
 
-    const response = await app.inject({ method: "POST", url: "/api/sync" });
+    const response = await app.inject({ method: "POST", url: `${base}/sync` });
 
     expect(response.statusCode).toBe(404);
     await app.close();

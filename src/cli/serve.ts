@@ -8,12 +8,12 @@ import { spawnTransport } from "../engine/spawnTransport.ts";
 import { createApp, defaultStaticDir } from "../server/app.ts";
 import { createEngineProvider } from "../server/engineProvider.ts";
 import { syncPlayer } from "../sync/syncPlayer.ts";
-import { parseCli } from "./shared.ts";
+import { parseServeCli } from "./shared.ts";
 
 const HOST = "127.0.0.1";
 
 export const runServe = async (args: string[]): Promise<number> => {
-  const cli = parseCli(args);
+  const cli = parseServeCli(args);
   if (!cli.ok) return cli.error;
   const { username, dbPath, userAgent, port, engine: engineConfig } = cli.value.config;
 
@@ -31,13 +31,12 @@ export const runServe = async (args: string[]): Promise<number> => {
   );
 
   const app = createApp({
-    username,
     games,
     reviews: createReviewStore(db),
     engine,
     depth: engineConfig.depth,
     now,
-    sync: () => syncPlayer({ client, store: games, now }, username),
+    sync: (player) => syncPlayer({ client, store: games, now }, player),
     staticDir: defaultStaticDir(fileURLToPath(new URL("../..", import.meta.url))),
   });
 
@@ -49,7 +48,8 @@ export const runServe = async (args: string[]): Promise<number> => {
   process.once("SIGTERM", stop);
 
   await app.listen({ host: HOST, port });
-  console.log(`chess-review for ${username} is running at http://${HOST}:${port}`);
+  const url = `http://${HOST}:${port}`;
+  console.log(`chess-review is running at ${username ? `${url}/p/${username}` : url}`);
   console.log("Press Ctrl+C to stop.");
   return 0;
 };

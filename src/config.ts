@@ -1,10 +1,9 @@
 import { availableParallelism } from "node:os";
 import { err, ok, type Result } from "./result.ts";
+import { extractUsername, isUsername } from "./shared/username.ts";
 
 const VERSION = "0.1.0";
 const REPO_URL = "https://github.com/TrueJacobG/chess-review";
-const USERNAME = /^[A-Za-z0-9_-]{3,25}$/;
-const PROFILE_LINK = /chess\.com\/member\/([^/?#]+)/i;
 
 export type EngineConfig = {
   path: string;
@@ -14,7 +13,7 @@ export type EngineConfig = {
 };
 
 export type Config = {
-  username: string;
+  username: string | null;
   dbPath: string;
   userAgent: string;
   port: number;
@@ -53,8 +52,6 @@ const clean = (value: string | undefined) => {
   return trimmed ? trimmed : undefined;
 };
 
-const usernameFrom = (raw: string) => PROFILE_LINK.exec(raw)?.[1] ?? raw;
-
 const userAgent = (contact: string | undefined) =>
   `chess-review/${VERSION} (+${REPO_URL}${contact ? `; ${contact}` : ""})`;
 
@@ -81,13 +78,8 @@ export const loadConfig = ({
   cpuCount = availableParallelism(),
 }: Input): Result<Config, string[]> => {
   const rawUsername = clean(flags.username) ?? clean(env.CHESS_REVIEW_USERNAME);
-  if (!rawUsername) {
-    return err([
-      "username is required: pass it on the command line or set CHESS_REVIEW_USERNAME",
-    ]);
-  }
-  const username = usernameFrom(rawUsername);
-  if (!USERNAME.test(username)) {
+  const username = rawUsername === undefined ? null : extractUsername(rawUsername);
+  if (username !== null && !isUsername(username)) {
     return err([
       `username "${username}" is not a valid chess.com username (3-25 letters, digits, "_" or "-")`,
     ]);
@@ -128,7 +120,7 @@ export const loadConfig = ({
   if (!depth.ok || !threads.ok || !hashMb.ok || !port.ok) return err(errors);
 
   return ok({
-    username: username.toLowerCase(),
+    username: username?.toLowerCase() ?? null,
     dbPath: clean(flags.db) ?? clean(env.CHESS_REVIEW_DB) ?? "data/chess-review.db",
     userAgent: userAgent(clean(flags.contact) ?? clean(env.CHESS_REVIEW_CONTACT)),
     port: port.value,

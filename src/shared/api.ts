@@ -51,13 +51,35 @@ export const gameSummarySchema = z.object({
   rating: z.number(),
   opponent: z.string(),
   opponentRating: z.number(),
+  ratingChange: z.number().nullable(),
+  opening: z.string(),
   accuracy: z.object({ mine: z.number().nullable(), theirs: z.number().nullable() }),
   analyzed: z.boolean(),
 });
 
-export const gamesResponseSchema = z.object({
+export const timeClasses = ["bullet", "blitz", "rapid", "daily"] as const;
+
+export const gamesQuerySchema = z.object({
+  offset: z.coerce.number().int().min(0).default(0),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  timeClass: z.enum(timeClasses).optional(),
+  result: z.enum(["win", "loss", "draw"]).optional(),
+  color: colorSchema.optional(),
+  analyzed: z.enum(["yes", "no"]).optional(),
+  opponent: z.string().trim().max(25).optional(),
+});
+
+export const gamesPageSchema = z.object({
   username: z.string(),
   games: z.array(gameSummarySchema),
+  total: z.number(),
+  nextOffset: z.number().nullable(),
+});
+
+export const recentPlayersSchema = z.object({
+  players: z.array(
+    z.object({ username: z.string(), games: z.number(), lastActiveAt: z.string() }),
+  ),
 });
 
 export const gameDetailSchema = z.object({
@@ -115,6 +137,8 @@ export type MoveReviewDto = z.infer<typeof moveReviewSchema>;
 export type ReviewDto = z.infer<typeof reviewDtoSchema>;
 export type Stats = z.infer<typeof statsSchema>;
 export type GameSummary = z.infer<typeof gameSummarySchema>;
-export type GamesResponse = z.infer<typeof gamesResponseSchema>;
+export type GamesQuery = z.infer<typeof gamesQuerySchema>;
+export type GamesPage = z.infer<typeof gamesPageSchema>;
+export type RecentPlayers = z.infer<typeof recentPlayersSchema>;
 export type GameDetail = z.infer<typeof gameDetailSchema>;
 export type SyncSummaryDto = z.infer<typeof syncSummarySchema>;

@@ -28,7 +28,8 @@ const describeError = (error: ClientError): string => {
 export const runSync = async (args: string[]): Promise<number> => {
   const cli = parseCli(args);
   if (!cli.ok) return cli.error;
-  const { username, dbPath, userAgent } = cli.value.config;
+  const { username } = cli.value;
+  const { dbPath, userAgent } = cli.value.config;
 
   const store = createGameStore(openDb(dbPath));
   const client = createChessComClient({ fetch, userAgent });

@@ -3,6 +3,7 @@ import type { Game } from "../chesscom/game.ts";
 import { outcome } from "../chesscom/outcome.ts";
 import type { ReviewedGame } from "../db/reviewStore.ts";
 import type { GameSummary } from "../shared/api.ts";
+import { openingFamily } from "../stats/opening.ts";
 
 const accuracyOf = (
   game: Game,
@@ -37,6 +38,8 @@ export const summarize = (
     rating: mine.rating,
     opponent: theirs.username,
     opponentRating: theirs.rating,
+    ratingChange: null,
+    opening: openingFamily(game.pgn),
     accuracy: accuracyOf(game, color, reviewed),
     analyzed: reviewed !== undefined,
   };

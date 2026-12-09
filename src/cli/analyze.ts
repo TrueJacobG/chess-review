@@ -41,8 +41,8 @@ const label = (game: Game, username: string) => {
 export const runAnalyze = async (args: string[]): Promise<number> => {
   const cli = parseCli(args);
   if (!cli.ok) return cli.error;
-  const { config, values } = cli.value;
-  const { username, engine: engineConfig } = config;
+  const { config, values, username } = cli.value;
+  const { engine: engineConfig } = config;
 
   const last = parseLast(values.last);
   if (last === null) {
