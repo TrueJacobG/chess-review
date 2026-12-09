@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping. This is a small project, so the process is light.
+Thanks for helping. This is a small project, so the process is light. If you use an AI coding agent, point it at [AGENTS.md](AGENTS.md).
 
 ## Setup
 
@@ -41,11 +41,4 @@ Never edit a migration that has been merged. Add a new one.
 
 ## Layout
 
-```
-src/chesscom/   chess.com API client and response parsing
-src/db/         schema, migrations runner, game store
-src/sync/       the sync service
-src/cli/        command line entry point
-src/testing/    shared test fixtures
-drizzle/        generated SQL migrations
-```
+See the architecture map in [AGENTS.md](AGENTS.md). It is written for AI coding agents but is the most complete description of how the code is organized, and which patterns to follow when adding a command, setting, endpoint or stat.

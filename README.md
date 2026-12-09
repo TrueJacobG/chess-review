@@ -131,7 +131,21 @@ Nothing leaves your machine except requests to `api.chess.com` for the username 
 
 ## Development
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md). AI coding agents should start with [AGENTS.md](AGENTS.md): commands, architecture, conventions and gotchas. `CLAUDE.md` points to the same file.
+
+### Local API
+
+`pnpm serve` exposes the JSON API the web view uses, on `127.0.0.1` only:
+
+| Method | Path | Returns |
+|---|---|---|
+| GET | `/api/games` | your games, newest first |
+| GET | `/api/games/:uuid` | one game and its review, or `review: null` |
+| POST | `/api/games/:uuid/analyze` | runs Stockfish, stores and returns the review |
+| GET | `/api/stats` | openings, phases, time trouble, rating trend |
+| POST | `/api/sync` | downloads new games from chess.com |
+
+Errors are `application/problem+json` with a `type` like `urn:chess-review:engine-missing`.
 
 ## License
 
