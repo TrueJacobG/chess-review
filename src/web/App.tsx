@@ -1,12 +1,14 @@
 import { Route, Routes } from "react-router";
-import { GamesPage } from "./pages/GamesPage.tsx";
+import { HomePage } from "./pages/HomePage.tsx";
+import { PlayerPage } from "./pages/PlayerPage.tsx";
 import { ReviewPage } from "./pages/ReviewPage.tsx";
 import { StatsPage } from "./pages/StatsPage.tsx";
 
 export const AppRoutes = () => (
   <Routes>
-    <Route path="/" element={<GamesPage />} />
-    <Route path="/stats" element={<StatsPage />} />
-    <Route path="/games/:uuid" element={<ReviewPage />} />
+    <Route path="/" element={<HomePage />} />
+    <Route path="/p/:username" element={<PlayerPage />} />
+    <Route path="/p/:username/stats" element={<StatsPage />} />
+    <Route path="/p/:username/games/:uuid" element={<ReviewPage />} />
   </Routes>
 );

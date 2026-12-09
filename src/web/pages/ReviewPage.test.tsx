@@ -6,10 +6,10 @@ import { detail, summary } from "../testing/fixtures.ts";
 import { renderApp } from "../testing/render.tsx";
 import { server } from "../testing/server.ts";
 
-const gameRoute = "/games/game-1";
+const gameRoute = "/p/me/games/game-1";
 
 const serveGame = (body = detail()) =>
-  server.use(http.get("*/api/games/game-1", () => HttpResponse.json(body)));
+  server.use(http.get("*/api/players/me/games/game-1", () => HttpResponse.json(body)));
 
 describe("review page for an analyzed game", () => {
   it("shows accuracy and every move", async () => {
@@ -116,14 +116,13 @@ describe("review page for a game that was not analyzed", () => {
   it("analyzes on request and then shows the review", async () => {
     let analyzed = false;
     server.use(
-      http.get("*/api/games/game-1", () =>
+      http.get("*/api/players/me/games/game-1", () =>
         HttpResponse.json(analyzed ? detail() : unanalyzed),
       ),
-      http.post("*/api/games/game-1/analyze", () => {
+      http.post("*/api/players/me/games/game-1/analyze", () => {
         analyzed = true;
         return HttpResponse.json(detail());
       }),
-      http.get("*/api/games", () => HttpResponse.json({ username: "me", games: [] })),
     );
     const user = userEvent.setup();
     renderApp(gameRoute);
@@ -135,8 +134,8 @@ describe("review page for a game that was not analyzed", () => {
 
   it("tells the player how to fix a missing Stockfish", async () => {
     server.use(
-      http.get("*/api/games/game-1", () => HttpResponse.json(unanalyzed)),
-      http.post("*/api/games/game-1/analyze", () =>
+      http.get("*/api/players/me/games/game-1", () => HttpResponse.json(unanalyzed)),
+      http.post("*/api/players/me/games/game-1/analyze", () =>
         HttpResponse.json(
           {
             type: "urn:chess-review:engine-missing",
@@ -159,7 +158,7 @@ describe("review page for a game that was not analyzed", () => {
 describe("review page errors", () => {
   it("shows an error for an unknown game", async () => {
     server.use(
-      http.get("*/api/games/game-1", () =>
+      http.get("*/api/players/me/games/game-1", () =>
         HttpResponse.json(
           {
             type: "urn:chess-review:game-not-found",

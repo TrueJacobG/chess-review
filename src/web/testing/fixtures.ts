@@ -17,6 +17,8 @@ export const summary = (overrides: Partial<GameSummary> = {}): GameSummary => ({
   rating: 1500,
   opponent: "Rival",
   opponentRating: 1480,
+  ratingChange: 8,
+  opening: "Italian Game",
   accuracy: { mine: null, theirs: null },
   analyzed: false,
   ...overrides,

@@ -22,8 +22,8 @@ Package manager is pnpm, Node 22 or newer.
 | Download games | `pnpm sync <username>` |
 | Analyze games | `pnpm analyze <username> [--last n \| --all \| --uuid id \| --force]` |
 | Stats in the terminal | `pnpm stats <username>` |
-| Build UI and serve it | `pnpm start <username>` |
-| API only | `pnpm serve <username>` |
+| Build UI and serve it | `pnpm start [username]` |
+| API only | `pnpm serve [username]` |
 | UI dev server (proxies `/api` to 4173) | `pnpm dev:web` |
 
 Before you say a change is done, `pnpm format && pnpm lint && pnpm typecheck && pnpm test` must pass. CI runs lint, typecheck and test on Node 22 and 24.
@@ -38,8 +38,8 @@ src/
 ├── engine/     UCI wrapper: Transport (injectable) -> Engine, parseInfo, spawnTransport
 ├── analysis/   win percent, classification, accuracy, parseGame, reviewGame, analyzeGame, analyzeAndStore
 ├── stats/      computeStats (pure), opening family, phase, formatStats, loadReviews
-├── server/     createApp(deps): Fastify routes, engine provider, game summaries
-├── shared/     Zod schemas for API responses, shared by server and web
+├── server/     createApp(deps): Fastify routes per player, history paging, sync scheduler, engine provider
+├── shared/     Zod schemas for API responses and username parsing, shared by server and web
 ├── cli/        main.ts dispatches sync | analyze | stats | serve; shared flag parsing
 ├── web/        React 19 UI (Vite root): pages, components, queries, strings
 ├── testing/    fixtures and a scripted fake Stockfish
@@ -73,7 +73,7 @@ Dependency direction: `cli` and `server` depend on everything below them. `analy
 
 - Stockfish is an external dependency, not an npm package. Default binary is `stockfish` on PATH, override with `--engine` or `CHESS_REVIEW_ENGINE`. A missing binary is the `not-found` engine error and the CLI prints install hints.
 - Stockfish uses many cores. When you run real analysis, run it in the background or with a small `--last`, and make sure no `stockfish` process is left running afterwards.
-- chess.com allows serial requests only. Never parallelize calls in `src/chesscom` or `sync`. Always send the configured User-Agent.
+- chess.com allows serial requests only. Never parallelize calls in `src/chesscom` or `sync`. Always send the configured User-Agent. The server runs every player's sync through one queue in `syncScheduler.ts` for the same reason.
 - A synced month counts as complete only 2 days after it ended (`syncPlayer.ts`). Don't "optimize" this away: games arrive late.
 - Scores from Stockfish are side-to-move relative. `analyzeGame` converts them to white's point of view. Win percent and classification use the mover's perspective.
 - Never edit a merged migration in `drizzle/`. Change `src/db/schema.ts` and run `pnpm db:generate`.

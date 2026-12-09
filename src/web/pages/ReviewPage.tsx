@@ -1,15 +1,16 @@
 import { Link, useParams } from "react-router";
 import { ReviewView } from "../components/ReviewView.tsx";
+import { paths } from "../paths.ts";
 import { describeError, useAnalyze, useGame } from "../queries.ts";
 import { t } from "../strings.ts";
 
-const ReviewPageFor = ({ uuid }: { uuid: string }) => {
-  const query = useGame(uuid);
-  const analyze = useAnalyze(uuid);
+const ReviewPageFor = ({ username, uuid }: { username: string; uuid: string }) => {
+  const query = useGame(username, uuid);
+  const analyze = useAnalyze(username, uuid);
 
   return (
     <main>
-      <Link to="/" data-testid="back">
+      <Link to={paths.player(username)} data-testid="back">
         {t.back}
       </Link>
       {query.isPending && <p data-testid="loading">{t.loading}</p>}
@@ -46,6 +47,6 @@ const ReviewPageFor = ({ uuid }: { uuid: string }) => {
 };
 
 export const ReviewPage = () => {
-  const { uuid } = useParams();
-  return uuid ? <ReviewPageFor uuid={uuid} /> : null;
+  const { username, uuid } = useParams();
+  return username && uuid ? <ReviewPageFor username={username} uuid={uuid} /> : null;
 };
