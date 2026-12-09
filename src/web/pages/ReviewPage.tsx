@@ -1,9 +1,10 @@
 import { useEffect, useRef } from "react";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
 import type { GameDetail } from "../../shared/api.ts";
 import { PendingView } from "../components/PendingView.tsx";
 import { Progress } from "../components/Progress.tsx";
 import { ReviewView } from "../components/ReviewView.tsx";
+import { Button, Card, Chip, Shell } from "../components/ui.tsx";
 import { paths } from "../paths.ts";
 import { describeError, isAnalyzing, useAnalyze, useGame } from "../queries.ts";
 import { t } from "../strings.ts";
@@ -18,19 +19,18 @@ const Failure = ({ detail, analyze }: { detail: GameDetail; analyze: Analyze }) 
   const failed = analyze.error ?? (error ? new Error(error) : null);
   if (!failed) return null;
   return (
-    <div className="failure">
-      <p role="alert" data-testid="analyze-error">
+    <Card className="mb-6 flex flex-wrap items-center justify-between gap-3 border-loss/40">
+      <p role="alert" className="text-sm text-loss" data-testid="analyze-error">
         {describeError(failed)}
       </p>
-      <button
-        type="button"
+      <Button
         data-testid="retry"
         disabled={analyze.isPending}
         onClick={() => analyze.mutate(detail.review !== null)}
       >
         {t.retry}
-      </button>
-    </div>
+      </Button>
+    </Card>
   );
 };
 
@@ -38,14 +38,13 @@ const Deeper = ({ detail, analyze }: { detail: GameDetail; analyze: Analyze }) =
   const { review, depths } = detail;
   if (!review || review.depth >= depths.deep || isAnalyzing(detail)) return null;
   return (
-    <button
-      type="button"
+    <Button
       data-testid="analyze-deeper"
       disabled={analyze.isPending}
       onClick={() => analyze.mutate(true)}
     >
       {t.analyzeDeeper(depths.deep)}
-    </button>
+    </Button>
   );
 };
 
@@ -63,35 +62,64 @@ const ReviewPageFor = ({ username, uuid }: { username: string; uuid: string }) =
     mutate(false);
   }, [startQuick, mutate]);
 
+  const game = detail?.game;
   return (
-    <main>
-      <Link to={paths.player(username)} data-testid="back">
-        {t.back}
-      </Link>
-      {query.isPending && <p data-testid="loading">{t.loading}</p>}
-      {query.isError && <p role="alert">{describeError(query.error)}</p>}
-      {detail && (
+    <Shell
+      crumbs={[
+        { label: username, to: paths.player(username) },
+        { label: game ? t.versus(game.opponent) : t.loading },
+      ]}
+    >
+      {query.isPending && (
+        <p className="text-muted" data-testid="loading">
+          {t.loading}
+        </p>
+      )}
+      {query.isError && (
+        <p role="alert" className="text-loss">
+          {describeError(query.error)}
+        </p>
+      )}
+      {detail && game && (
         <>
-          <header className="page-header">
-            <h1>
-              {detail.game.opponent} ({detail.game.opponentRating})
-            </h1>
+          <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h1 className="text-2xl font-semibold tracking-tight">
+                {t.versus(`${game.opponent} (${game.opponentRating})`)}
+              </h1>
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
+                <Chip tone={game.result}>{t.results[game.result]}</Chip>
+                <span>{game.color === "w" ? t.white : t.black}</span>
+                <span>·</span>
+                <span>{game.playedAt.slice(0, 10)}</span>
+                <span>·</span>
+                <a
+                  href={game.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hover:text-fg"
+                  data-testid="chesscom-link"
+                >
+                  {t.onChessCom}
+                </a>
+              </div>
+            </div>
             <Deeper detail={detail} analyze={analyze} />
           </header>
           <Failure detail={detail} analyze={analyze} />
           {detail.review ? (
-            <>
+            <div className="space-y-4">
               {detail.analysis && isAnalyzing(detail) && (
                 <Progress analysis={detail.analysis} />
               )}
-              <ReviewView game={detail.game} review={detail.review} />
-            </>
+              <ReviewView game={game} review={detail.review} />
+            </div>
           ) : (
             <PendingView detail={detail} />
           )}
         </>
       )}
-    </main>
+    </Shell>
   );
 };
 

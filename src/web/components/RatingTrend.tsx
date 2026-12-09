@@ -6,10 +6,10 @@ type Props = { trend: Stats["ratingTrend"] };
 const WIDTH = 600;
 const HEIGHT = 160;
 const PAD = 8;
-const COLORS = ["#2f6fed", "#d2691e", "#1f8a4c", "#a64ca6"];
+const COLORS = ["#6366f1", "#f97316", "#22c55e", "#ec4899"];
 
 export const RatingTrend = ({ trend }: Props) => {
-  if (trend.length === 0) return <p>{t.noRating}</p>;
+  if (trend.length === 0) return <p className="text-sm text-muted">{t.noRating}</p>;
   const times = trend.map((point) => Date.parse(point.playedAt));
   const ratings = trend.map((point) => point.rating);
   const [minTime, maxTime] = [Math.min(...times), Math.max(...times)];
@@ -23,8 +23,8 @@ export const RatingTrend = ({ trend }: Props) => {
   const classes = [...new Set(trend.map((point) => point.timeClass))];
 
   return (
-    <figure className="rating" data-testid="rating-trend">
-      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
+    <figure className="m-0 space-y-2" data-testid="rating-trend">
+      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="h-40 w-full">
         <title>{t.ratingChart}</title>
         {classes.map((timeClass, index) => (
           <polyline
@@ -32,6 +32,8 @@ export const RatingTrend = ({ trend }: Props) => {
             fill="none"
             stroke={COLORS[index % COLORS.length]}
             strokeWidth="2"
+            strokeLinejoin="round"
+            vectorEffect="non-scaling-stroke"
             points={trend
               .filter((point) => point.timeClass === timeClass)
               .map((point) => `${x(Date.parse(point.playedAt))},${y(point.rating)}`)
@@ -39,7 +41,7 @@ export const RatingTrend = ({ trend }: Props) => {
           />
         ))}
       </svg>
-      <figcaption>
+      <figcaption className="flex flex-wrap gap-4 text-xs font-medium">
         {classes.map((timeClass, index) => {
           const own = trend
             .filter((point) => point.timeClass === timeClass)

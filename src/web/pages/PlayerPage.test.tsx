@@ -34,13 +34,14 @@ describe("player page", () => {
     renderApp(route);
 
     const first = await screen.findByTestId("game-game-1");
-    expect(first).toHaveTextContent("Rival (1480)");
+    expect(first).toHaveTextContent("Rival(1480)");
     expect(first).toHaveTextContent("Win");
-    expect(first).toHaveTextContent("1500 +8");
+    expect(first).toHaveTextContent("1500+8");
     expect(first).toHaveTextContent("Italian Game");
     expect(first).toHaveTextContent("Rapid");
     expect(screen.getByTestId("game-game-2")).toHaveTextContent("Black");
     expect(screen.getByTestId("total")).toHaveTextContent("2 games");
+    expect(screen.getByTestId("status-game-1")).toHaveTextContent("Not analyzed");
   });
 
   it("syncs on open and shows the new games", async () => {

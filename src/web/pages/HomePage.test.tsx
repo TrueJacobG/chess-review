@@ -40,7 +40,7 @@ describe("home page", () => {
 
     await user.click(await screen.findByTestId("recent-Rival"));
 
-    expect(await screen.findByRole("heading", { name: "Games by Rival" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Rival" })).toBeVisible();
   });
 
   it("filters recent players while typing", async () => {
@@ -66,9 +66,7 @@ describe("home page", () => {
       "https://www.chess.com/member/Someone{Enter}",
     );
 
-    expect(
-      await screen.findByRole("heading", { name: "Games by someone" }),
-    ).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "someone" })).toBeVisible();
   });
 
   it("rejects an invalid username", async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lineToSan, squaresOf } from "./chess.ts";
+import { lineToSan, playLine, squaresOf } from "./chess.ts";
 import { START_FEN } from "./testing/fixtures.ts";
 
 describe("squaresOf", () => {
@@ -24,5 +24,16 @@ describe("lineToSan", () => {
 
   it("respects the limit", () => {
     expect(lineToSan(START_FEN, ["e2e4", "e7e5", "g1f3"], 2)).toEqual(["e4", "e5"]);
+  });
+});
+
+describe("playLine", () => {
+  it("gives the position after each move of the line", () => {
+    const steps = playLine(START_FEN, ["e2e4", "e7e5"]);
+
+    expect(steps.map((step) => step.san)).toEqual(["e4", "e5"]);
+    expect(steps[1]?.fenAfter).toBe(
+      "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+    );
   });
 });
