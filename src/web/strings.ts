@@ -75,6 +75,15 @@ export const t = {
   you: "You",
   opponent: "Opponent",
   accuracy: "Accuracy",
+  playFromBest: "Play from better move",
+  exploring: "Exploring against Stockfish",
+  yourMove: "Your move",
+  engineThinking: "Stockfish is thinking…",
+  checkmate: "Checkmate",
+  drawn: "Draw",
+  undo: "Undo",
+  reset: "Reset",
+  dragHint: "Drag a piece to play on from this position against Stockfish.",
   playLine: "Play engine line",
   lineFrom: (move: string) => `Engine line instead of ${move}`,
   backToGame: "Back to game",
@@ -128,6 +137,7 @@ export const t = {
     "urn:chess-review:engine-missing":
       "Stockfish was not found. Install it, for example with brew install stockfish, or start with --engine <path>.",
     "urn:chess-review:engine-crashed": "Stockfish stopped unexpectedly. Try again.",
+    "urn:chess-review:invalid-fen": "That position could not be read.",
     "urn:chess-review:invalid-pgn": "The moves of this game could not be read.",
     "urn:chess-review:sync-not-found": "chess.com does not know this username.",
     "urn:chess-review:sync-rate-limited":

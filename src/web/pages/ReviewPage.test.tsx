@@ -2,6 +2,7 @@ import { screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
+import { evaluateRequestSchema } from "../../shared/api.ts";
 import { detail, summary } from "../testing/fixtures.ts";
 import { renderApp } from "../testing/render.tsx";
 import { server } from "../testing/server.ts";
@@ -335,5 +336,96 @@ describe("review page errors", () => {
     renderApp(gameRoute);
 
     expect(await screen.findByRole("alert")).toBeInTheDocument();
+  });
+});
+
+describe("exploring from a mistake", () => {
+  const serveEngine = (fail = false) =>
+    server.use(
+      http.post("*/api/engine/evaluate", async ({ request }) => {
+        if (fail) {
+          return HttpResponse.json(
+            { type: "urn:chess-review:engine-missing", title: "x", status: 503 },
+            { status: 503 },
+          );
+        }
+        const { fen } = evaluateRequestSchema.parse(await request.json());
+        const blackToMove = fen.split(" ")[1] === "b";
+        return HttpResponse.json({
+          whiteWin: 56,
+          score: { kind: "cp", value: 30 },
+          bestUci: blackToMove ? "b8c6" : "f1c4",
+          pv: blackToMove ? ["b8c6"] : ["f1c4"],
+          depth: 14,
+        });
+      }),
+    );
+
+  const startFromBetterMove = async () => {
+    const user = userEvent.setup();
+    renderApp(gameRoute);
+    await user.click(await screen.findByTestId("move-3"));
+    await user.click(screen.getByTestId("play-better"));
+    return user;
+  };
+
+  it("plays the better move and lets Stockfish answer", async () => {
+    serveGame();
+    serveEngine();
+
+    await startFromBetterMove();
+
+    expect(await screen.findByTestId("explore-move-2")).toHaveTextContent("Nc6");
+    expect(screen.getByTestId("explore-move-1")).toHaveTextContent("Nf3");
+    expect(screen.getByTestId("explore-status")).toHaveTextContent("Your move");
+    expect(await screen.findByTestId("eval-score")).toHaveTextContent("+0.30");
+    expect(screen.getByTestId("eval-bar")).toHaveAttribute("data-white-win", "56");
+  });
+
+  it("undoes the move and the reply", async () => {
+    serveGame();
+    serveEngine();
+    const user = await startFromBetterMove();
+    await screen.findByTestId("explore-move-2");
+
+    await user.click(screen.getByTestId("explore-undo"));
+
+    expect(screen.queryByTestId("explore-move-1")).not.toBeInTheDocument();
+    expect(screen.getByTestId("explore-undo")).toBeDisabled();
+    expect(screen.getByTestId("explore-status")).toHaveTextContent("Your move");
+  });
+
+  it("resets, then returns to the game with Esc", async () => {
+    serveGame();
+    serveEngine();
+    const user = await startFromBetterMove();
+    await screen.findByTestId("explore-move-2");
+
+    await user.click(screen.getByTestId("explore-reset"));
+    expect(screen.queryByTestId("explore-move-1")).not.toBeInTheDocument();
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByTestId("explore-panel")).not.toBeInTheDocument();
+    expect(screen.getByTestId("move-3")).toHaveAttribute("aria-current", "step");
+  });
+
+  it("explains a missing engine and offers a retry", async () => {
+    serveGame();
+    serveEngine(true);
+
+    await startFromBetterMove();
+
+    expect(await screen.findByTestId("explore-error")).toHaveTextContent("Stockfish");
+    expect(screen.getByTestId("explore-retry")).toBeInTheDocument();
+  });
+
+  it("offers no exploring shortcut for a good move", async () => {
+    serveGame();
+    const user = userEvent.setup();
+    renderApp(gameRoute);
+
+    await user.click(await screen.findByTestId("move-2"));
+
+    expect(screen.queryByTestId("play-better")).not.toBeInTheDocument();
   });
 });

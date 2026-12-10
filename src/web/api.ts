@@ -6,6 +6,8 @@ import {
   type GamesQuery,
   gameDetailSchema,
   gamesPageSchema,
+  type PositionEvalDto,
+  positionEvalSchema,
   problemSchema,
   type RecentPlayers,
   recentPlayersSchema,
@@ -21,8 +23,18 @@ const request = async <T>(
   path: string,
   schema: z.ZodType<T>,
   method: "GET" | "POST" = "GET",
+  body?: unknown,
 ): Promise<T> => {
-  const response = await fetch(new URL(path, window.location.origin), { method });
+  const response = await fetch(
+    new URL(path, window.location.origin),
+    body === undefined
+      ? { method }
+      : {
+          method,
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        },
+  );
   if (!response.ok) {
     const problem = problemSchema.safeParse(await response.json().catch(() => null));
     throw new Error(problem.success ? problem.data.type : `http-${response.status}`);
@@ -79,3 +91,6 @@ export const syncGames = (username: string, force: boolean): Promise<SyncSummary
 
 export const fetchStats = (username: string): Promise<Stats> =>
   request(`${player(username)}/stats`, statsSchema);
+
+export const evaluatePosition = (fen: string): Promise<PositionEvalDto> =>
+  request("/api/engine/evaluate", positionEvalSchema, "POST", { fen });

@@ -1,12 +1,16 @@
 import { useState } from "react";
 import type { Classification, GameDetail, MoveReviewDto } from "../../shared/api.ts";
 import { type LineStep, playLine, squaresOf } from "../chess.ts";
+import { currentFen, turnOf } from "../explore.ts";
 import { formatScore, moveLabel } from "../format.ts";
+import { usePositionEval } from "../queries.ts";
 import { t } from "../strings.ts";
+import { useExplore } from "../useExplore.ts";
 import { useKeys } from "../useKeys.ts";
 import { BoardControls } from "./BoardControls.tsx";
 import { type Arrow, BoardPanel } from "./BoardPanel.tsx";
 import { EvalGraph } from "./EvalGraph.tsx";
+import { ExplorePanel } from "./ExplorePanel.tsx";
 import { MoveInsight } from "./MoveInsight.tsx";
 import { MoveList } from "./MoveList.tsx";
 import { Button, Card, cx, TEXT_TONE } from "./ui.tsx";
@@ -26,6 +30,9 @@ const arrowOf = (uci: string, color: string): Arrow => {
   const { from, to } = squaresOf(uci);
   return { startSquare: from, endSquare: to, color };
 };
+
+const sideToMove = (fen: string | undefined): "w" | "b" | null =>
+  fen?.split(" ")[1] === "b" ? "b" : fen ? "w" : null;
 
 const clamp = (value: number, max: number) => Math.min(max, Math.max(0, value));
 
@@ -126,6 +133,11 @@ export const ReviewView = ({ game, review }: Props) => {
   const [ply, setPly] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [line, setLine] = useState<LineMode | null>(null);
+  const explorer = useExplore();
+  const { explore } = explorer;
+  const exploreFen = explore ? currentFen(explore) : null;
+  const exploreTurn = explore ? turnOf(explore) : null;
+  const exploreEval = usePositionEval(exploreFen);
 
   const move = moves[ply - 1];
   const lineMove = line ? moves[line.ply - 1] : undefined;
@@ -138,21 +150,28 @@ export const ReviewView = ({ game, review }: Props) => {
     ownErrors.findLast((candidate) => candidate.ply < ply) ?? ownErrors.at(-1);
 
   const goTo = (target: number) => {
+    explorer.exit();
     setLine(null);
     setPly(clamp(target, moves.length));
   };
   const stepLine = (target: number) =>
     setLine((current) => current && { ...current, index: clamp(target, steps.length) });
-  const step = (delta: number) =>
-    line ? stepLine(line.index + delta) : goTo(ply + delta);
+  const step = (delta: number) => {
+    if (explore) return;
+    if (line) stepLine(line.index + delta);
+    else goTo(ply + delta);
+  };
 
   useKeys({
     ArrowLeft: () => step(-1),
     ArrowRight: () => step(1),
-    Home: () => (line ? stepLine(0) : goTo(0)),
-    End: () => (line ? stepLine(steps.length) : goTo(moves.length)),
+    Home: () => step(-moves.length),
+    End: () => step(moves.length),
     f: () => setFlipped((current) => !current),
-    Escape: () => setLine(null),
+    Escape: () => {
+      explorer.exit();
+      setLine(null);
+    },
   });
 
   const base = game.color === "w" ? "white" : "black";
@@ -165,26 +184,40 @@ export const ReviewView = ({ game, review }: Props) => {
     : [];
   const lineStep = line ? steps[line.index - 1] : undefined;
   const nextLineStep = line ? steps[line.index] : undefined;
-  const fen = lineMove
+  const reviewFen = lineMove
     ? (lineStep?.fenAfter ?? lineMove.fenBefore)
     : (move?.fenAfter ?? moves[0]?.fenBefore);
-  const arrows = lineMove
+  const reviewArrows = lineMove
     ? nextLineStep
       ? [arrowOf(nextLineStep.uci, ARROW.line)]
       : []
     : moveArrows(move);
   const evalPly = lineMove ? lineMove.ply - 1 : ply;
-  const score = scores[evalPly];
+  const reviewScore = scores[evalPly];
+  const live = exploreEval.data;
+  const exploreBest = exploreTurn?.kind === "you" && live?.bestUci ? live.bestUci : null;
+
+  const board = explore
+    ? {
+        fen: exploreFen ?? undefined,
+        arrows: exploreBest ? [arrowOf(exploreBest, ARROW.best)] : [],
+        whiteWin: live?.whiteWin ?? null,
+        scoreText: live ? formatScore(live.score) : null,
+        movable: exploreTurn?.kind === "you" ? explore.you : null,
+        onMove: explorer.move,
+      }
+    : {
+        fen: reviewFen,
+        arrows: reviewArrows,
+        whiteWin: wins[evalPly] ?? null,
+        scoreText: reviewScore ? formatScore(reviewScore) : null,
+        movable: sideToMove(reviewFen),
+        onMove: (uci: string) => (reviewFen ? explorer.start(reviewFen, uci) : false),
+      };
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,600px)_minmax(0,1fr)]">
-      <BoardPanel
-        fen={fen}
-        arrows={arrows}
-        orientation={orientation}
-        whiteWin={wins[evalPly] ?? null}
-        scoreText={score ? formatScore(score) : null}
-      >
+      <BoardPanel {...board} orientation={orientation}>
         <BoardControls
           onStart={() => step(-moves.length)}
           onPrev={() => step(-1)}
@@ -207,6 +240,7 @@ export const ReviewView = ({ game, review }: Props) => {
             </span>
           )}
         </BoardControls>
+        {!explore && <p className="text-xs text-muted">{t.dragHint}</p>}
       </BoardPanel>
       <div className="flex min-w-0 flex-col gap-4">
         <Summary game={game} review={review} />
@@ -219,7 +253,17 @@ export const ReviewView = ({ game, review }: Props) => {
             classification: played.classification,
           }))}
         />
-        {lineMove && line ? (
+        {explore && exploreTurn ? (
+          <ExplorePanel
+            explore={explore}
+            turn={exploreTurn}
+            failure={explorer.failure}
+            onUndo={explorer.undo}
+            onReset={explorer.reset}
+            onRetry={explorer.retry}
+            onExit={explorer.exit}
+          />
+        ) : lineMove && line ? (
           <LinePanel
             move={lineMove}
             steps={steps}
@@ -229,7 +273,13 @@ export const ReviewView = ({ game, review }: Props) => {
           />
         ) : (
           move && (
-            <MoveInsight move={move} onPlayLine={() => setLine({ ply, index: 0 })} />
+            <MoveInsight
+              move={move}
+              onPlayLine={() => setLine({ ply, index: 0 })}
+              onPlayFromBest={() => {
+                if (move.bestUci) explorer.start(move.fenBefore, move.bestUci);
+              }}
+            />
           )
         )}
         <Card className="p-2">

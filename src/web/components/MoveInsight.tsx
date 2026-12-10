@@ -7,6 +7,7 @@ import { Button, Card, Chip } from "./ui.tsx";
 type Props = {
   move: MoveReviewDto;
   onPlayLine: () => void;
+  onPlayFromBest: () => void;
 };
 
 const isError = (move: MoveReviewDto) =>
@@ -39,7 +40,7 @@ const Advice = ({ move }: { move: MoveReviewDto }) => {
   );
 };
 
-export const MoveInsight = ({ move, onPlayLine }: Props) => (
+export const MoveInsight = ({ move, onPlayLine, onPlayFromBest }: Props) => (
   <Card className="space-y-3" data-testid="insight">
     <div className="flex items-center justify-between gap-2">
       <h3 className="font-semibold tabular-nums">{moveLabel(move)}</h3>
@@ -49,9 +50,14 @@ export const MoveInsight = ({ move, onPlayLine }: Props) => (
     </div>
     <Advice move={move} />
     {isError(move) && move.bestPv.length > 0 && (
-      <Button data-testid="play-line" onClick={onPlayLine}>
-        {t.playLine}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button data-testid="play-line" onClick={onPlayLine}>
+          {t.playLine}
+        </Button>
+        <Button variant="primary" data-testid="play-better" onClick={onPlayFromBest}>
+          {t.playFromBest}
+        </Button>
+      </div>
     )}
   </Card>
 );

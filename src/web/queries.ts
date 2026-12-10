@@ -1,4 +1,6 @@
 import {
+  keepPreviousData,
+  queryOptions,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -8,6 +10,7 @@ import type { GameDetail, GamesPage } from "../shared/api.ts";
 import {
   analyzeGame,
   analyzeLatest,
+  evaluatePosition,
   fetchGame,
   fetchGames,
   fetchRecentPlayers,
@@ -116,4 +119,19 @@ export const useStats = (username: string) =>
     queryKey: ["stats", username],
     queryFn: () => fetchStats(username),
     staleTime: STALE_MS,
+  });
+
+export const evaluateQuery = (fen: string) =>
+  queryOptions({
+    queryKey: ["evaluate", fen],
+    queryFn: () => evaluatePosition(fen),
+    staleTime: Number.POSITIVE_INFINITY,
+    retry: false,
+  });
+
+export const usePositionEval = (fen: string | null) =>
+  useQuery({
+    ...evaluateQuery(fen ?? ""),
+    enabled: fen !== null,
+    placeholderData: keepPreviousData,
   });
