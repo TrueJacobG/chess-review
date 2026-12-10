@@ -1,47 +1,15 @@
 import { Chess } from "chess.js";
 import type { Game } from "../chesscom/game.ts";
-import type { Engine, EngineError, PositionEval, Score } from "../engine/types.ts";
+import type { Engine, EngineError } from "../engine/types.ts";
 import { err, ok, type Result } from "../result.ts";
+import { fromEngine, terminalAnalysis } from "./analyzePosition.ts";
 import { parseGame } from "./parseGame.ts";
 import { reviewGame } from "./reviewGame.ts";
 import type { GameReview, PositionAnalysis } from "./types.ts";
-import { winPercent } from "./winPercent.ts";
 
 export type AnalyzeError = "invalid-pgn" | EngineError;
 
 export type Progress = (done: number, total: number, whiteWin: number) => void;
-
-const negate = (score: Score): Score => ({ kind: score.kind, value: 0 - score.value });
-
-const terminalAnalysis = (board: Chess): PositionAnalysis | null => {
-  if (board.isCheckmate()) {
-    const whiteMated = board.turn() === "w";
-    return {
-      whiteWin: whiteMated ? 0 : 100,
-      score: { kind: "mate", value: 0 },
-      bestUci: null,
-      pv: [],
-    };
-  }
-  if (board.isDraw()) {
-    return { whiteWin: 50, score: { kind: "cp", value: 0 }, bestUci: null, pv: [] };
-  }
-  return null;
-};
-
-const fromEngine = (board: Chess, evaluation: PositionEval): PositionAnalysis => {
-  const best = evaluation.lines[0];
-  if (!best)
-    return { whiteWin: 50, score: { kind: "cp", value: 0 }, bestUci: null, pv: [] };
-  const whiteToMove = board.turn() === "w";
-  const win = winPercent(best.score);
-  return {
-    whiteWin: whiteToMove ? win : 100 - win,
-    score: whiteToMove ? best.score : negate(best.score),
-    bestUci: best.pv[0] ?? null,
-    pv: best.pv,
-  };
-};
 
 export const analyzeGame = async (
   engine: Engine,

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import fastifyStatic from "@fastify/static";
 import Fastify, { type FastifyReply } from "fastify";
 import { analyzeAndStore } from "../analysis/analyzeAndStore.ts";
+import { analyzePosition } from "../analysis/analyzePosition.ts";
 import { parseGame } from "../analysis/parseGame.ts";
 import { colorOf } from "../analysis/summary.ts";
 import type { ClientError } from "../chesscom/client.ts";
@@ -11,6 +12,7 @@ import type { GameStore } from "../db/gameStore.ts";
 import type { ReviewStore, StoredReview } from "../db/reviewStore.ts";
 import type { Result } from "../result.ts";
 import {
+  evaluateRequestSchema,
   type GameDetail,
   gamesQuerySchema,
   type LineMove,
@@ -40,6 +42,7 @@ type GameParams = { Params: { username: string; uuid: string } };
 
 const RECENT_PLAYERS = 20;
 const QUICK_DEPTH = 12;
+const EXPLORE_DEPTH = 14;
 const BATCH_MAX = 50;
 const SYNC_INTERVAL_MS = 10 * 60 * 1000;
 
@@ -122,6 +125,23 @@ export const createApp = (deps: AppDeps) => {
         }
       : null;
   };
+
+  app.post("/api/engine/evaluate", async (request, reply) => {
+    const body = evaluateRequestSchema.safeParse(request.body);
+    if (!body.success) return problem(reply, 400, "invalid-fen", "Not a valid position");
+    const engine = await deps.engine.get();
+    if (!engine.ok) return problem(reply, 503, "engine-missing", "Stockfish not found");
+    const depth = Math.min(EXPLORE_DEPTH, deps.depth);
+    const result = await analyzePosition(engine.value, body.data.fen, depth);
+    if (result.ok) return { ...result.value, depth };
+    if (result.error === "invalid-fen") {
+      return problem(reply, 400, "invalid-fen", "Not a valid position");
+    }
+    deps.engine.reset();
+    return result.error === "not-found"
+      ? problem(reply, 503, "engine-missing", "Stockfish not found")
+      : problem(reply, 503, "engine-crashed", "Stockfish stopped unexpectedly");
+  });
 
   app.get("/api/players", async () => ({
     players: deps.games.recentPlayers(RECENT_PLAYERS).map((player) => ({

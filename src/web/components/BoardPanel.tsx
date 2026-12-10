@@ -9,6 +9,8 @@ type Props = {
   orientation: "white" | "black";
   whiteWin: number | null;
   scoreText: string | null;
+  movable?: "w" | "b" | null;
+  onMove?: (uci: string) => boolean;
   children?: ReactNode;
 };
 
@@ -39,6 +41,8 @@ export const BoardPanel = ({
   orientation,
   whiteWin,
   scoreText,
+  movable = null,
+  onMove,
   children,
 }: Props) => (
   <div className="flex w-full max-w-[600px] flex-col gap-3">
@@ -53,7 +57,12 @@ export const BoardPanel = ({
             position: boardPart(fen),
             arrows,
             boardOrientation: orientation,
-            allowDragging: false,
+            allowDragging: movable !== null && onMove !== undefined,
+            canDragPiece: ({ piece }) => piece.pieceType.startsWith(movable ?? "-"),
+            onPieceDrop: ({ sourceSquare, targetSquare }) =>
+              targetSquare !== null &&
+              targetSquare !== sourceSquare &&
+              (onMove?.(`${sourceSquare}${targetSquare}`) ?? false),
             allowDrawingArrows: false,
             animationDurationInMs: 150,
             darkSquareStyle: { backgroundColor: "#7c8796" },

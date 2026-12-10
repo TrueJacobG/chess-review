@@ -294,4 +294,58 @@ describe("api failures", () => {
     expect(response.statusCode).toBe(404);
     await app.close();
   });
+
+  describe("evaluate", () => {
+    let app: ReturnType<typeof build>;
+    beforeEach(() => {
+      app = build();
+    });
+    afterEach(() => app.close());
+    const afterE4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
+    const mated = "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3";
+    const evaluate = (target: ReturnType<typeof build>, fen: string) =>
+      target.inject({ method: "POST", url: "/api/engine/evaluate", payload: { fen } });
+
+    it("returns white's view, the best move and the quick depth", async () => {
+      const response = await evaluate(app, afterE4);
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({
+        whiteWin: 50,
+        score: { kind: "cp", value: 0 },
+        bestUci: "e2e4",
+        pv: ["e2e4"],
+        depth: 14,
+      });
+    });
+
+    it("scores a finished game without a best move", async () => {
+      const response = await evaluate(app, mated);
+
+      expect(response.json()).toMatchObject({ whiteWin: 0, bestUci: null, pv: [] });
+    });
+
+    it("rejects an invalid position", async () => {
+      const response = await evaluate(app, "8/8/8/8 w - - 0 1");
+
+      expect(response.statusCode).toBe(400);
+      expect(response.json().type).toBe("urn:chess-review:invalid-fen");
+    });
+
+    it("rejects a missing body", async () => {
+      const response = await app.inject({ method: "POST", url: "/api/engine/evaluate" });
+
+      expect(response.statusCode).toBe(400);
+    });
+
+    it("reports a missing engine", async () => {
+      const missing = build({ engine: "not-found" });
+
+      const response = await evaluate(missing, afterE4);
+
+      expect(response.statusCode).toBe(503);
+      expect(response.json().type).toBe("urn:chess-review:engine-missing");
+      await missing.close();
+    });
+  });
 });
