@@ -1,5 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { Link } from "react-router";
+import { useEngineDownload } from "../engine/download.ts";
+import { t } from "../strings.ts";
 
 export const cx = (...classes: (string | false | null | undefined)[]) =>
   classes.filter(Boolean).join(" ");
@@ -39,6 +41,19 @@ export const inputClass =
 
 type Crumb = { label: string; to?: string };
 
+const EngineDownload = () => {
+  const percent = useEngineDownload();
+  if (percent === null) return null;
+  return (
+    <div
+      className="border-b border-line bg-surface px-4 py-2 text-sm"
+      data-testid="engine-download"
+    >
+      <p className="mx-auto max-w-6xl">{t.engineDownload(percent)}</p>
+    </div>
+  );
+};
+
 export const Shell = ({
   crumbs = [],
   children,
@@ -66,6 +81,7 @@ export const Shell = ({
         ))}
       </nav>
     </header>
+    <EngineDownload />
     <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
   </div>
 );

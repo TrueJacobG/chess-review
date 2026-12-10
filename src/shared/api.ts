@@ -121,6 +121,27 @@ export const positionEvalSchema = z.object({
   depth: z.number(),
 });
 
+const UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
+
+export const engineLineSchema = z.object({
+  score: z.discriminatedUnion("kind", [
+    z.object({
+      kind: z.literal("cp"),
+      value: z.number().int().min(-100_000).max(100_000),
+    }),
+    z.object({ kind: z.literal("mate"), value: z.number().int().min(-500).max(500) }),
+  ]),
+  pv: z.array(z.string().regex(UCI)).max(64),
+});
+
+export const reviewUploadSchema = z.object({
+  engine: z.string().min(1).max(100),
+  depth: z.number().int().min(1).max(40),
+  positions: z.array(engineLineSchema.nullable()).min(1).max(1200),
+});
+
+export const appConfigSchema = z.object({ mode: z.enum(["local", "hosted"]) });
+
 export const syncSummarySchema = z.object({
   monthsFetched: z.number(),
   gamesStored: z.number(),
@@ -180,3 +201,6 @@ export type RecentPlayers = z.infer<typeof recentPlayersSchema>;
 export type GameDetail = z.infer<typeof gameDetailSchema>;
 export type SyncSummaryDto = z.infer<typeof syncSummarySchema>;
 export type PositionEvalDto = z.infer<typeof positionEvalSchema>;
+export type EngineLineDto = z.infer<typeof engineLineSchema>;
+export type ReviewUpload = z.infer<typeof reviewUploadSchema>;
+export type AppConfig = z.infer<typeof appConfigSchema>;

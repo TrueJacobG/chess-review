@@ -37,20 +37,20 @@ src/
 ├── chesscom/   PubAPI client, response parsing, game type, result outcome (win/loss/draw)
 ├── sync/       syncPlayer: which months to fetch, saves them
 ├── db/         Drizzle schemas (SQLite, pg/ for Postgres), openStores, gameStore, reviewStore, storeContract
-├── engine/     UCI wrapper: Transport (injectable) -> Engine, parseInfo, spawnTransport
-├── analysis/   win percent, classification, accuracy, parseGame, reviewGame, analyzeGame, analyzeAndStore
+├── engine/     UCI wrapper: Transport (injectable) -> Engine, parseInfo, spawnTransport, engineProvider
+├── analysis/   win percent, classification, accuracy, parseGame, reviewGame, analyzeGame, analyzeAndStore, analysisQueue, reviewFromEvals
 ├── stats/      computeStats (pure), opening family, phase, formatStats, loadReviews
-├── server/     createApp(deps): Fastify routes per player, history paging, sync scheduler, analysis queue, engine provider
+├── server/     createApp(deps): Fastify routes per player, history paging, sync scheduler, hosted mode (cookies, limits)
 ├── shared/     Zod schemas for API responses and username parsing, shared by server and web
 ├── cli/        main.ts dispatches sync | analyze | stats | serve; shared flag parsing
-├── web/        React 19 UI (Vite root): pages, components, queries, strings
+├── web/        React 19 UI (Vite root): pages, components, queries, strings, engine/ (Web Worker Stockfish), hostedApi
 ├── testing/    fixtures and a scripted fake Stockfish
 └── config.ts   flags + CHESS_REVIEW_* env -> Config, validated
 ```
 
 Data flow: `sync` writes `games`, `analyze` writes `game_reviews` and `move_reviews`, `stats` and `serve` read both. A review is stored once per game and device and replaced when re-analyzed at a different depth. The CLI and the local server always use the device `local`; games are shared by all devices. Recent players are the players a device synced (`device_players`).
 
-Dependency direction: `cli` and `server` depend on everything below them. `analysis`, `stats` and `engine` never import from `server`, `cli` or `web`. `web` imports only from `shared` and its own folder.
+Dependency direction: `cli` and `server` depend on everything below them. `analysis`, `stats` and `engine` never import from `server`, `cli` or `web`. `web` imports from `shared`, its own folder and the browser-safe parts of `analysis` and `engine` (never `spawnTransport.ts`), which the hosted mode runs in the browser.
 
 ## Conventions
 
@@ -74,7 +74,7 @@ Dependency direction: `cli` and `server` depend on everything below them. `analy
 ## Gotchas
 
 - Stockfish is an external dependency, not an npm package. Default binary is `stockfish` on PATH, override with `--engine` or `CHESS_REVIEW_ENGINE`. A missing binary is the `not-found` engine error and the CLI prints install hints.
-- The server analyzes in the background through `analysisQueue.ts`: one game at a time, in memory, lost on restart. Tests await `app.analysisIdle()` before reading the result.
+- The server (local mode) and the browser (hosted mode) analyze in the background through `analysisQueue.ts`: one game at a time, in memory, lost on restart. Tests await `app.analysisIdle()` before reading the result.
 - Stockfish uses many cores. When you run real analysis, run it in the background or with a small `--last`, and make sure no `stockfish` process is left running afterwards.
 - chess.com allows serial requests only. Never parallelize calls in `src/chesscom` or `sync`. Always send the configured User-Agent. The server runs every player's sync through one queue in `syncScheduler.ts` for the same reason.
 - A synced month counts as complete only 2 days after it ended (`syncPlayer.ts`). Don't "optimize" this away: games arrive late.
@@ -82,7 +82,7 @@ Dependency direction: `cli` and `server` depend on everything below them. `analy
 - Never edit a merged migration in `drizzle/` or `drizzle-pg/`. Change `src/db/schema.ts` and run `pnpm db:generate`, or `src/db/pg/schema.ts` and `pnpm db:generate:pg`. Keep both schemas in step.
 - Store behavior is tested once in `src/db/storeContract.ts` and run against SQLite and Postgres. The Postgres run is skipped unless `CHESS_REVIEW_TEST_DATABASE_URL` is set; CI sets it with a service container. It truncates that database, so never point it at real data.
 - `pnpm-workspace.yaml` sets `allowBuilds` for esbuild. Removing it breaks `pnpm install` in CI.
-- The server binds to `127.0.0.1` and has no auth. Don't change the host or add remote access without adding auth.
+- Local mode binds to `127.0.0.1` and has no auth. Only `CHESS_REVIEW_MODE=hosted` may bind elsewhere: it separates devices by cookie, rate-limits by address (`CF-Connecting-IP`) and never runs Stockfish on the server. Stockfish WASM comes from the `stockfish` npm package; `vite.config.ts` copies the two builds into `dist/web/engine`.
 - `.env*`, `data/`, `*.db` and `dist/` are git-ignored. Never commit a database or personal data.
 
 ## Adding things

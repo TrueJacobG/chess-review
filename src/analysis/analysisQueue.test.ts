@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { AnalyzeError } from "../analysis/analyzeGame.ts";
+import type { Game } from "../chesscom/game.ts";
 import { err, ok, type Result } from "../result.ts";
 import { game } from "../testing/fixtures.ts";
-import { createAnalysisQueue, type RunAnalysis } from "./analysisQueue.ts";
+import {
+  analyzeErrorType,
+  createAnalysisQueue,
+  type RunAnalysis,
+} from "./analysisQueue.ts";
 
 type Call = { uuid: string; depth: number };
 
@@ -17,13 +22,15 @@ const gate = () => {
 const recordingRun = (failures: Record<string, AnalyzeError> = {}) => {
   const calls: Call[] = [];
   const first = gate();
-  const run: RunAnalysis = async (played, depth, onProgress) => {
+  const run: RunAnalysis<Game> = async (played, depth, onProgress) => {
     calls.push({ uuid: played.uuid, depth });
     if (calls.length === 1) await first.opened;
     onProgress(1, 2, 50);
     onProgress(2, 2, 60);
     const failure = failures[played.uuid];
-    const result: Result<null, AnalyzeError> = failure ? err(failure) : ok(null);
+    const result: Result<null, string> = failure
+      ? err(analyzeErrorType(failure))
+      : ok(null);
     return result;
   };
   return { run, calls, release: first.open };

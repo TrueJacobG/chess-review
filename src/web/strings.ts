@@ -1,5 +1,7 @@
 export const t = {
   appName: "chess-review",
+  engineDownload: (percent: number) =>
+    `Downloading Stockfish to your browser: ${Math.round(percent * 100)}%`,
   homeTitle: "Review chess.com games",
   homeIntro: "Type a chess.com username or paste a profile link.",
   searchLabel: "chess.com username",
@@ -146,5 +148,9 @@ export const t = {
     "urn:chess-review:sync-http-error":
       "chess.com answered with an error. Try again later.",
     "urn:chess-review:invalid-username": "That is not a valid chess.com username.",
+    "urn:chess-review:invalid-review": "The analysis did not match this game. Try again.",
+    "urn:chess-review:rate-limited":
+      "Too many requests from your network. Try again in an hour.",
+    "urn:chess-review:upload-failed": "Could not save the analysis. Try again.",
   } satisfies Record<string, string>,
 };

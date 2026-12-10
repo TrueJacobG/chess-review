@@ -1,5 +1,5 @@
-import type { Engine, EngineError } from "../engine/types.ts";
 import type { Result } from "../result.ts";
+import type { Engine, EngineError } from "./types.ts";
 
 export type EngineProvider = {
   get(): Promise<Result<Engine, EngineError>>;

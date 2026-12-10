@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { Engine, EngineError } from "../engine/types.ts";
 import { err, ok, type Result } from "../result.ts";
 import { createEngineProvider } from "./engineProvider.ts";
+import type { Engine, EngineError } from "./types.ts";
 
 const makeEngine = () => {
   const state = { closed: false };
