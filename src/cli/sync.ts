@@ -1,5 +1,6 @@
 import { type ClientError, createChessComClient } from "../chesscom/client.ts";
 import type { Config } from "../config.ts";
+import { LOCAL_DEVICE } from "../db/device.ts";
 import type { GameStore } from "../db/gameStore.ts";
 import { openStores } from "../db/openStores.ts";
 import { syncPlayer } from "../sync/syncPlayer.ts";
@@ -48,6 +49,7 @@ const syncInto = async (
     console.error(`error: ${describeError(result.error)}`);
     return 1;
   }
+  await store.touchPlayer(LOCAL_DEVICE, username, new Date());
 
   const { monthsFetched, gamesStored, gamesSkipped } = result.value;
   console.log(

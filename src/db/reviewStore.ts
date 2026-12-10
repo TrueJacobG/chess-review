@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { type AnyColumn, and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { GameReview, MoveReview } from "../analysis/types.ts";
 import type { Db } from "./open.ts";
@@ -15,9 +15,14 @@ export type ReviewedGame = {
 export type StoredReview = ReviewMeta & { review: GameReview };
 
 export type ReviewStore = {
-  saveReview(gameUuid: string, review: GameReview, meta: ReviewMeta): Promise<void>;
-  getReview(gameUuid: string): Promise<StoredReview | null>;
-  reviewedGames(): Promise<Map<string, ReviewedGame>>;
+  saveReview(
+    deviceId: string,
+    gameUuid: string,
+    review: GameReview,
+    meta: ReviewMeta,
+  ): Promise<void>;
+  getReview(deviceId: string, gameUuid: string): Promise<StoredReview | null>;
+  reviewedGames(deviceId: string): Promise<Map<string, ReviewedGame>>;
 };
 
 const score = z.object({ kind: z.enum(["cp", "mate"]), value: z.number() });
@@ -46,9 +51,11 @@ export const rowSchema = z.object({
 });
 
 export const toRow = (
+  deviceId: string,
   gameUuid: string,
   move: MoveReview,
-): typeof moveReviews.$inferInsert => ({
+): typeof moveReviews.$inferSelect => ({
+  deviceId,
   gameUuid,
   ply: move.ply,
   color: move.color,
@@ -73,10 +80,12 @@ export const toRow = (
 type HeaderRow = typeof gameReviews.$inferSelect;
 
 export const headerOf = (
+  deviceId: string,
   gameUuid: string,
   review: GameReview,
   meta: ReviewMeta,
 ): HeaderRow => ({
+  deviceId,
   gameUuid,
   engine: meta.engine,
   depth: meta.depth,
@@ -113,35 +122,58 @@ export const toReviewed = (header: HeaderRow): [string, ReviewedGame] => [
   },
 ];
 
+type DeviceKeyed = {
+  deviceId: AnyColumn;
+  gameUuid: AnyColumn;
+};
+
+export const ofDevice = (table: DeviceKeyed, deviceId: string, gameUuid: string) =>
+  and(eq(table.deviceId, deviceId), eq(table.gameUuid, gameUuid));
+
 export const createReviewStore = (db: Db): ReviewStore => ({
-  saveReview: async (gameUuid, review, meta) => {
+  saveReview: async (deviceId, gameUuid, review, meta) => {
     db.transaction((tx) => {
-      tx.delete(moveReviews).where(eq(moveReviews.gameUuid, gameUuid)).run();
-      const header = headerOf(gameUuid, review, meta);
+      tx.delete(moveReviews)
+        .where(ofDevice(moveReviews, deviceId, gameUuid))
+        .run();
+      const header = headerOf(deviceId, gameUuid, review, meta);
       tx.insert(gameReviews)
         .values(header)
-        .onConflictDoUpdate({ target: gameReviews.gameUuid, set: header })
+        .onConflictDoUpdate({
+          target: [gameReviews.deviceId, gameReviews.gameUuid],
+          set: header,
+        })
         .run();
       for (const move of review.moves)
-        tx.insert(moveReviews).values(toRow(gameUuid, move)).run();
+        tx.insert(moveReviews)
+          .values(toRow(deviceId, gameUuid, move))
+          .run();
     });
   },
 
-  getReview: async (gameUuid) => {
+  getReview: async (deviceId, gameUuid) => {
     const header = db
       .select()
       .from(gameReviews)
-      .where(eq(gameReviews.gameUuid, gameUuid))
+      .where(ofDevice(gameReviews, deviceId, gameUuid))
       .get();
     if (!header) return null;
     const rows = db
       .select()
       .from(moveReviews)
-      .where(eq(moveReviews.gameUuid, gameUuid))
+      .where(ofDevice(moveReviews, deviceId, gameUuid))
       .orderBy(asc(moveReviews.ply))
       .all();
     return toStored(header, rows);
   },
 
-  reviewedGames: async () => new Map(db.select().from(gameReviews).all().map(toReviewed)),
+  reviewedGames: async (deviceId) =>
+    new Map(
+      db
+        .select()
+        .from(gameReviews)
+        .where(eq(gameReviews.deviceId, deviceId))
+        .all()
+        .map(toReviewed),
+    ),
 });

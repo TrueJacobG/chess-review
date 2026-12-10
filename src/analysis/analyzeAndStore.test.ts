@@ -15,7 +15,11 @@ const setup = async (engine: Engine) => {
   const played = game({ pgn });
   await createGameStore(db).saveMonth("opponent", "2024-01", [played], now());
   const reviews = createReviewStore(db);
-  return { reviews, played, deps: { engine, reviews, now, depth: 18 } };
+  return {
+    reviews,
+    played,
+    deps: { engine, reviews, deviceId: "device", now, depth: 18 },
+  };
 };
 
 const steadyEngine: Engine = {
@@ -34,7 +38,7 @@ describe("analyzeAndStore", () => {
     const result = await analyzeAndStore(deps, played);
 
     expect(result.ok).toBe(true);
-    expect(await reviews.getReview(played.uuid)).toMatchObject({
+    expect(await reviews.getReview("device", played.uuid)).toMatchObject({
       engine: "Fake 1",
       depth: 18,
       analyzedAt: now(),
@@ -51,6 +55,6 @@ describe("analyzeAndStore", () => {
     const result = await analyzeAndStore(deps, played);
 
     expect(result).toEqual({ ok: false, error: "engine-crashed" });
-    expect(await reviews.getReview(played.uuid)).toBeNull();
+    expect(await reviews.getReview("device", played.uuid)).toBeNull();
   });
 });

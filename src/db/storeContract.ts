@@ -7,6 +7,8 @@ import type { ReviewStore } from "./reviewStore.ts";
 
 const fetchedAt = new Date("2024-03-15T10:00:00.000Z");
 const analyzedAt = new Date("2026-12-09T20:00:00.000Z");
+const device = "device-a";
+const otherDevice = "device-b";
 
 const review = (): GameReview => ({
   moves: [
@@ -149,13 +151,16 @@ export const describeStores = (open: () => Promise<Stores>) => {
         ],
         at("2024-02-01T00:00:00.000Z"),
       );
+      await store.touchPlayer(device, "player", at("2024-03-01T00:00:00.000Z"));
+      await store.touchPlayer(device, "rival", at("2024-02-01T00:00:00.000Z"));
       await stores.reviews.saveReview(
+        device,
         "r1",
         { moves: [], accuracy: { white: null, black: null } },
         { engine: "Fake", depth: 12, analyzedAt: at("2024-04-01T00:00:00.000Z") },
       );
 
-      const recent = await store.recentPlayers(10);
+      const recent = await store.recentPlayers(device, 10);
 
       expect(recent).toEqual([
         { username: "Rival", games: 2, lastActiveAt: at("2024-04-01T00:00:00.000Z") },
@@ -165,9 +170,43 @@ export const describeStores = (open: () => Promise<Stores>) => {
 
     it("limits the recent players list", async () => {
       await store.saveMonth("player", "2024-01", [game()], fetchedAt);
-      await store.saveMonth("opponent", "2024-01", [game()], fetchedAt);
+      await store.touchPlayer(device, "player", fetchedAt);
+      await store.touchPlayer(device, "opponent", fetchedAt);
 
-      expect(await store.recentPlayers(1)).toHaveLength(1);
+      expect(await store.recentPlayers(device, 1)).toHaveLength(1);
+    });
+
+    it("lists only the players this device looked up", async () => {
+      await store.saveMonth("player", "2024-01", [game()], fetchedAt);
+      await store.touchPlayer(device, "player", fetchedAt);
+
+      expect(await store.recentPlayers(otherDevice, 10)).toEqual([]);
+    });
+
+    it("keeps the latest time a device looked up a player", async () => {
+      const later = at("2024-05-01T00:00:00.000Z");
+      await store.saveMonth("player", "2024-01", [game()], fetchedAt);
+      await store.touchPlayer(device, "player", later);
+      await store.touchPlayer(device, "player", fetchedAt);
+
+      expect(await store.recentPlayers(device, 10)).toEqual([
+        { username: "Player", games: 1, lastActiveAt: later },
+      ]);
+    });
+
+    it("ignores another device's reviews when ranking recent players", async () => {
+      await store.saveMonth("player", "2024-01", [game()], fetchedAt);
+      await store.touchPlayer(device, "player", fetchedAt);
+      await stores.reviews.saveReview(
+        otherDevice,
+        game().uuid,
+        { moves: [], accuracy: { white: null, black: null } },
+        { engine: "Fake", depth: 12, analyzedAt },
+      );
+
+      expect(await store.recentPlayers(device, 10)).toEqual([
+        { username: "Player", games: 1, lastActiveAt: fetchedAt },
+      ]);
     });
   });
 
@@ -182,13 +221,13 @@ export const describeStores = (open: () => Promise<Stores>) => {
     afterEach(() => stores.close());
 
     it("round-trips a review with its engine settings", async () => {
-      await reviews.saveReview(game().uuid, review(), {
+      await reviews.saveReview(device, game().uuid, review(), {
         engine: "Stockfish 19",
         depth: 18,
         analyzedAt,
       });
 
-      expect(await reviews.getReview(game().uuid)).toEqual({
+      expect(await reviews.getReview(device, game().uuid)).toEqual({
         review: review(),
         engine: "Stockfish 19",
         depth: 18,
@@ -197,24 +236,24 @@ export const describeStores = (open: () => Promise<Stores>) => {
     });
 
     it("returns null for a game that was never analyzed", async () => {
-      expect(await reviews.getReview(game().uuid)).toBeNull();
+      expect(await reviews.getReview(device, game().uuid)).toBeNull();
     });
 
     it("replaces the previous review when a game is analyzed again", async () => {
-      await reviews.saveReview(game().uuid, review(), {
+      await reviews.saveReview(device, game().uuid, review(), {
         engine: "Stockfish 18",
         depth: 12,
         analyzedAt,
       });
       const deeper = { ...review(), accuracy: { white: 80, black: 70 } };
 
-      await reviews.saveReview(game().uuid, deeper, {
+      await reviews.saveReview(device, game().uuid, deeper, {
         engine: "Stockfish 19",
         depth: 18,
         analyzedAt,
       });
 
-      expect(await reviews.getReview(game().uuid)).toMatchObject({
+      expect(await reviews.getReview(device, game().uuid)).toMatchObject({
         review: { accuracy: { white: 80, black: 70 }, moves: review().moves },
         engine: "Stockfish 19",
         depth: 18,
@@ -222,15 +261,42 @@ export const describeStores = (open: () => Promise<Stores>) => {
     });
 
     it("lists which games are analyzed and how deeply", async () => {
-      await reviews.saveReview(game().uuid, review(), {
+      await reviews.saveReview(device, game().uuid, review(), {
         engine: "Stockfish 19",
         depth: 18,
         analyzedAt,
       });
 
-      expect(await reviews.reviewedGames()).toEqual(
+      expect(await reviews.reviewedGames(device)).toEqual(
         new Map([[game().uuid, { depth: 18, analyzedAt, accuracy: review().accuracy }]]),
       );
+    });
+
+    it("keeps each device's review of the same game apart", async () => {
+      await reviews.saveReview(device, game().uuid, review(), {
+        engine: "Stockfish 19",
+        depth: 18,
+        analyzedAt,
+      });
+      const other = { ...review(), accuracy: { white: 10, black: 20 } };
+      await reviews.saveReview(otherDevice, game().uuid, other, {
+        engine: "Stockfish 19",
+        depth: 12,
+        analyzedAt,
+      });
+
+      expect(await reviews.getReview(device, game().uuid)).toMatchObject({
+        depth: 18,
+        review: review(),
+      });
+      expect(await reviews.getReview(otherDevice, game().uuid)).toMatchObject({
+        depth: 12,
+        review: other,
+      });
+      expect(await reviews.getReview("device-c", game().uuid)).toBeNull();
+      expect([...(await reviews.reviewedGames(otherDevice)).values()]).toEqual([
+        { depth: 12, analyzedAt, accuracy: other.accuracy },
+      ]);
     });
   });
 };

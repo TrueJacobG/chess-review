@@ -3,6 +3,7 @@ import type { AnalyzeError } from "../analysis/analyzeGame.ts";
 import { selectGames } from "../analysis/selectGames.ts";
 import { colorOf, countClassifications } from "../analysis/summary.ts";
 import type { Game } from "../chesscom/game.ts";
+import { LOCAL_DEVICE } from "../db/device.ts";
 import { openStores, type Stores } from "../db/openStores.ts";
 import { createEngine } from "../engine/engine.ts";
 import { spawnTransport } from "../engine/spawnTransport.ts";
@@ -48,7 +49,7 @@ const analyzeStored = async (
     return 1;
   }
   const { reviews } = stores;
-  const selected = selectGames(games, await reviews.reviewedGames(), {
+  const selected = selectGames(games, await reviews.reviewedGames(LOCAL_DEVICE), {
     uuid: values.uuid,
     last,
     all: values.all === true,
@@ -78,7 +79,13 @@ const analyzeStored = async (
     `Analyzing ${selected.length} games with ${engine.name} at depth ${engineConfig.depth}`,
   );
 
-  const deps = { engine, reviews, now: () => new Date(), depth: engineConfig.depth };
+  const deps = {
+    engine,
+    reviews,
+    deviceId: LOCAL_DEVICE,
+    now: () => new Date(),
+    depth: engineConfig.depth,
+  };
   for (const [index, game] of selected.entries()) {
     const heading = `[${index + 1}/${selected.length}] ${label(game, username)}`;
     const result = await analyzeAndStore(deps, game, (done, total) => {

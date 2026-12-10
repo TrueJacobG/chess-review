@@ -1,7 +1,7 @@
-import { asc, eq, or, sql } from "drizzle-orm";
+import { asc, eq, or, type SQL, sql } from "drizzle-orm";
 import type { Game } from "../chesscom/game.ts";
 import type { Db } from "./open.ts";
-import { games, syncedMonths } from "./schema.ts";
+import { devicePlayers, games, syncedMonths } from "./schema.ts";
 
 export type RecentPlayer = {
   username: string;
@@ -14,7 +14,8 @@ export type GameStore = {
   listGames(username: string): Promise<Game[]>;
   getGame(uuid: string): Promise<Game | null>;
   syncedMonths(player: string): Promise<Map<string, Date>>;
-  recentPlayers(limit: number): Promise<RecentPlayer[]>;
+  recentPlayers(deviceId: string, limit: number): Promise<RecentPlayer[]>;
+  touchPlayer(deviceId: string, player: string, at: Date): Promise<void>;
 };
 
 type GameRow = typeof games.$inferSelect;
@@ -85,19 +86,20 @@ export const toRecent = (row: PlayerRow): RecentPlayer => ({
 const plays = (alias: string) =>
   `(lower(${alias}.white_username) = sm.player or lower(${alias}.black_username) = sm.player)`;
 
-export const RECENT_PLAYERS_SQL = sql.raw(`
+export const recentPlayersSql = (deviceId: string): SQL => sql`
   select
     sm.player as player,
-    max(sm.fetched_at) as synced,
+    sm.seen_at as synced,
     (select case when lower(g.white_username) = sm.player then g.white_username
                  else g.black_username end
-       from games g where ${plays("g")} order by g.played_at desc limit 1) as display,
-    (select cast(count(*) as integer) from games g where ${plays("g")}) as games,
+       from games g where ${sql.raw(plays("g"))} order by g.played_at desc limit 1) as display,
+    (select cast(count(*) as integer) from games g where ${sql.raw(plays("g"))}) as games,
     (select max(r.analyzed_at) from game_reviews r
-       join games g on g.uuid = r.game_uuid where ${plays("g")}) as analyzed
-  from synced_months sm
-  group by sm.player
-`);
+       join games g on g.uuid = r.game_uuid
+       where r.device_id = sm.device_id and ${sql.raw(plays("g"))}) as analyzed
+  from device_players sm
+  where sm.device_id = ${deviceId}
+`;
 
 export const rankRecent = (rows: PlayerRow[], limit: number): RecentPlayer[] =>
   rows
@@ -147,8 +149,19 @@ export const createGameStore = (db: Db): GameStore => ({
     return row ? fromRow(row) : null;
   },
 
-  recentPlayers: async (limit) =>
-    rankRecent(db.all<PlayerRow>(RECENT_PLAYERS_SQL), limit),
+  recentPlayers: async (deviceId, limit) =>
+    rankRecent(db.all<PlayerRow>(recentPlayersSql(deviceId)), limit),
+
+  touchPlayer: async (deviceId, player, at) => {
+    const seenAt = at.toISOString();
+    db.insert(devicePlayers)
+      .values({ deviceId, player, seenAt })
+      .onConflictDoUpdate({
+        target: [devicePlayers.deviceId, devicePlayers.player],
+        set: { seenAt: sql`max(${devicePlayers.seenAt}, excluded.seen_at)` },
+      })
+      .run();
+  },
 
   syncedMonths: async (player) =>
     new Map(

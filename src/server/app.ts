@@ -8,6 +8,7 @@ import { parseGame } from "../analysis/parseGame.ts";
 import { colorOf } from "../analysis/summary.ts";
 import type { ClientError } from "../chesscom/client.ts";
 import type { Game } from "../chesscom/game.ts";
+import { LOCAL_DEVICE } from "../db/device.ts";
 import type { GameStore } from "../db/gameStore.ts";
 import type { ReviewStore, StoredReview } from "../db/reviewStore.ts";
 import type { Result } from "../result.ts";
@@ -26,6 +27,12 @@ import type { EngineProvider } from "./engineProvider.ts";
 import { buildHistory, pageOf } from "./history.ts";
 import { summarize } from "./summarize.ts";
 import { createSyncScheduler } from "./syncScheduler.ts";
+
+declare module "fastify" {
+  interface FastifyRequest {
+    deviceId: string;
+  }
+}
 
 export type AppDeps = {
   games: GameStore;
@@ -70,13 +77,20 @@ const lineOf = (game: Game): LineMove[] => {
 
 export const createApp = (deps: AppDeps) => {
   const app = Fastify();
+  app.decorateRequest("deviceId", LOCAL_DEVICE);
   const depths = { quick: Math.min(QUICK_DEPTH, deps.depth), deep: deps.depth };
 
   const runAnalysis: RunAnalysis = async (game, depth, onProgress) => {
     const engine = await deps.engine.get();
     if (!engine.ok) return engine;
     const result = await analyzeAndStore(
-      { engine: engine.value, reviews: deps.reviews, now: deps.now, depth },
+      {
+        engine: engine.value,
+        reviews: deps.reviews,
+        deviceId: LOCAL_DEVICE,
+        now: deps.now,
+        depth,
+      },
       game,
       onProgress,
     );
@@ -105,8 +119,12 @@ export const createApp = (deps: AppDeps) => {
     return game && colorOf(game, username) ? game : null;
   };
 
-  const detailOf = async (game: Game, username: string): Promise<GameDetail | null> => {
-    const stored = await deps.reviews.getReview(game.uuid);
+  const detailOf = async (
+    game: Game,
+    username: string,
+    deviceId: string,
+  ): Promise<GameDetail | null> => {
+    const stored = await deps.reviews.getReview(deviceId, game.uuid);
     const reviewed = stored
       ? {
           depth: stored.depth,
@@ -143,11 +161,13 @@ export const createApp = (deps: AppDeps) => {
       : problem(reply, 503, "engine-crashed", "Stockfish stopped unexpectedly");
   });
 
-  app.get("/api/players", async () => ({
-    players: (await deps.games.recentPlayers(RECENT_PLAYERS)).map((player) => ({
-      ...player,
-      lastActiveAt: player.lastActiveAt.toISOString(),
-    })),
+  app.get("/api/players", async (request) => ({
+    players: (await deps.games.recentPlayers(request.deviceId, RECENT_PLAYERS)).map(
+      (player) => ({
+        ...player,
+        lastActiveAt: player.lastActiveAt.toISOString(),
+      }),
+    ),
   }));
 
   app.get<PlayerParams>("/api/players/:username/games", async (request, reply) => {
@@ -158,7 +178,7 @@ export const createApp = (deps: AppDeps) => {
     const history = buildHistory(
       await deps.games.listGames(username),
       username,
-      await deps.reviews.reviewedGames(),
+      await deps.reviews.reviewedGames(request.deviceId),
     ).map((summary) => ({ ...summary, analysis: analysisOf(summary.uuid) }));
     return { username, ...pageOf(history, query.data) };
   });
@@ -167,7 +187,7 @@ export const createApp = (deps: AppDeps) => {
     const username = parseUsername(request.params.username);
     if (!username) return invalidUsername(reply);
     const game = await findGame(username, request.params.uuid);
-    const detail = game ? await detailOf(game, username) : null;
+    const detail = game ? await detailOf(game, username, request.deviceId) : null;
     if (!detail) return problem(reply, 404, "game-not-found", "Game not found");
     return detail;
   });
@@ -181,9 +201,9 @@ export const createApp = (deps: AppDeps) => {
       if (!game) return problem(reply, 404, "game-not-found", "Game not found");
       const depth = request.query.depth === "deep" ? depths.deep : depths.quick;
       const reviewedDepth =
-        (await deps.reviews.reviewedGames()).get(game.uuid)?.depth ?? 0;
+        (await deps.reviews.reviewedGames(request.deviceId)).get(game.uuid)?.depth ?? 0;
       if (reviewedDepth < depth) queue.enqueue(game, depth, true);
-      return detailOf(game, username);
+      return detailOf(game, username, request.deviceId);
     },
   );
 
@@ -196,7 +216,7 @@ export const createApp = (deps: AppDeps) => {
       if (!Number.isInteger(last) || last < 1 || last > BATCH_MAX) {
         return problem(reply, 400, "invalid-query", "Invalid batch size");
       }
-      const reviewed = await deps.reviews.reviewedGames();
+      const reviewed = await deps.reviews.reviewedGames(request.deviceId);
       const pending = (await deps.games.listGames(username))
         .toReversed()
         .filter((game) => !reviewed.has(game.uuid) && analysisOf(game.uuid) === null)
@@ -210,7 +230,7 @@ export const createApp = (deps: AppDeps) => {
     const username = parseUsername(request.params.username);
     if (!username) return invalidUsername(reply);
     const games = await deps.games.listGames(username);
-    const reviews = await loadReviews(games, deps.reviews);
+    const reviews = await loadReviews(games, deps.reviews, request.deviceId);
     return computeStats({ username, games, reviews });
   });
 
@@ -219,6 +239,7 @@ export const createApp = (deps: AppDeps) => {
     async (request, reply) => {
       const username = parseUsername(request.params.username);
       if (!username) return invalidUsername(reply);
+      await deps.games.touchPlayer(request.deviceId, username, deps.now());
       const result = await scheduler.run(username, request.query.force === "true");
       if (!result.ok) {
         const status = result.error === "not-found" ? 404 : 502;
