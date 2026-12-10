@@ -11,6 +11,21 @@ jobs:
     strategy:
       matrix:
         node: [22, 24]
+    services:
+      postgres:
+        image: postgres:18.6
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: chess_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d chess_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      CHESS_REVIEW_TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/chess_test
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

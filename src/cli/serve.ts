@@ -1,8 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { createChessComClient } from "../chesscom/client.ts";
-import { createGameStore } from "../db/gameStore.ts";
-import { openDb } from "../db/open.ts";
-import { createReviewStore } from "../db/reviewStore.ts";
+import { openStores } from "../db/openStores.ts";
 import { createEngine } from "../engine/engine.ts";
 import { spawnTransport } from "../engine/spawnTransport.ts";
 import { createApp, defaultStaticDir } from "../server/app.ts";
@@ -15,10 +13,11 @@ const HOST = "127.0.0.1";
 export const runServe = async (args: string[]): Promise<number> => {
   const cli = parseServeCli(args);
   if (!cli.ok) return cli.error;
-  const { username, dbPath, userAgent, port, engine: engineConfig } = cli.value.config;
+  const { config } = cli.value;
+  const { username, userAgent, port, engine: engineConfig } = config;
 
-  const db = openDb(dbPath);
-  const games = createGameStore(db);
+  const stores = await openStores(config);
+  const { games } = stores;
   const client = createChessComClient({ fetch, userAgent });
   const now = () => new Date();
   const engine = createEngineProvider(() =>
@@ -32,7 +31,7 @@ export const runServe = async (args: string[]): Promise<number> => {
 
   const app = createApp({
     games,
-    reviews: createReviewStore(db),
+    reviews: stores.reviews,
     engine,
     depth: engineConfig.depth,
     now,
@@ -43,6 +42,7 @@ export const runServe = async (args: string[]): Promise<number> => {
   const stop = async () => {
     engine.reset();
     await app.close();
+    await stores.close();
   };
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);

@@ -19,6 +19,8 @@ Package manager is pnpm, Node 22 or newer.
 | All tests | `pnpm test` |
 | One test file | `pnpm vitest run src/stats/computeStats.test.ts` |
 | New migration after editing `src/db/schema.ts` | `pnpm db:generate` |
+| New migration after editing `src/db/pg/schema.ts` | `pnpm db:generate:pg` |
+| Postgres store tests | `CHESS_REVIEW_TEST_DATABASE_URL=postgres://... pnpm vitest run src/db` |
 | Download games | `pnpm sync <username>` |
 | Analyze games | `pnpm analyze <username> [--last n \| --all \| --uuid id \| --force]` |
 | Stats in the terminal | `pnpm stats <username>` |
@@ -34,7 +36,7 @@ Before you say a change is done, `pnpm format && pnpm lint && pnpm typecheck && 
 src/
 ├── chesscom/   PubAPI client, response parsing, game type, result outcome (win/loss/draw)
 ├── sync/       syncPlayer: which months to fetch, saves them
-├── db/         Drizzle schema, openDb, gameStore, reviewStore
+├── db/         Drizzle schemas (SQLite, pg/ for Postgres), openStores, gameStore, reviewStore, storeContract
 ├── engine/     UCI wrapper: Transport (injectable) -> Engine, parseInfo, spawnTransport
 ├── analysis/   win percent, classification, accuracy, parseGame, reviewGame, analyzeGame, analyzeAndStore
 ├── stats/      computeStats (pure), opening family, phase, formatStats, loadReviews
@@ -77,7 +79,8 @@ Dependency direction: `cli` and `server` depend on everything below them. `analy
 - chess.com allows serial requests only. Never parallelize calls in `src/chesscom` or `sync`. Always send the configured User-Agent. The server runs every player's sync through one queue in `syncScheduler.ts` for the same reason.
 - A synced month counts as complete only 2 days after it ended (`syncPlayer.ts`). Don't "optimize" this away: games arrive late.
 - Scores from Stockfish are side-to-move relative. `analyzeGame` converts them to white's point of view. Win percent and classification use the mover's perspective.
-- Never edit a merged migration in `drizzle/`. Change `src/db/schema.ts` and run `pnpm db:generate`.
+- Never edit a merged migration in `drizzle/` or `drizzle-pg/`. Change `src/db/schema.ts` and run `pnpm db:generate`, or `src/db/pg/schema.ts` and `pnpm db:generate:pg`. Keep both schemas in step.
+- Store behavior is tested once in `src/db/storeContract.ts` and run against SQLite and Postgres. The Postgres run is skipped unless `CHESS_REVIEW_TEST_DATABASE_URL` is set; CI sets it with a service container. It truncates that database, so never point it at real data.
 - `pnpm-workspace.yaml` sets `allowBuilds` for esbuild. Removing it breaks `pnpm install` in CI.
 - The server binds to `127.0.0.1` and has no auth. Don't change the host or add remote access without adding auth.
 - `.env*`, `data/`, `*.db` and `dist/` are git-ignored. Never commit a database or personal data.
@@ -88,7 +91,7 @@ Dependency direction: `cli` and `server` depend on everything below them. `analy
 - **A setting**: add it to `Flags`, `Config` and `loadConfig` in `src/config.ts` with validation and a test in `config.engine.test.ts`, then to the README table and `--help`.
 - **An API endpoint**: add the response schema to `src/shared/api.ts`, the route in `src/server/app.ts` with an `app.inject()` test, and a client function in `src/web/api.ts`. Errors use `application/problem+json` with `type: urn:chess-review:<code>`; map new codes to text in `strings.ts`.
 - **A stat**: extend `computeStats` and its schema in `shared/api.ts`, then `formatStats` and `StatsPage`. Keep `computeStats` pure.
-- **A table or column**: edit `src/db/schema.ts`, run `pnpm db:generate`, commit the SQL, and add store tests.
+- **A table or column**: edit both `src/db/schema.ts` and `src/db/pg/schema.ts`, run `pnpm db:generate` and `pnpm db:generate:pg`, commit the SQL, and extend `storeContract.ts`.
 
 ## Git
 

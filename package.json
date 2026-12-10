@@ -21,7 +21,8 @@
     "serve": "tsx src/cli/main.ts serve",
     "build:web": "vite build",
     "start": "vite build && tsx src/cli/main.ts serve",
-    "dev:web": "vite"
+    "dev:web": "vite",
+    "db:generate:pg": "drizzle-kit generate --config drizzle.pg.config.ts"
   },
   "dependencies": {
     "@fastify/static": "^11.0.0",
@@ -30,6 +31,7 @@
     "chess.js": "^1.4.0",
     "drizzle-orm": "0.45.4",
     "fastify": "^5.12.8",
+    "postgres": "^3.4.11",
     "react": "^19.3.1",
     "react-chessboard": "^5.12.4",
     "react-dom": "^19.3.1",

@@ -15,6 +15,7 @@ export type EngineConfig = {
 export type Config = {
   username: string | null;
   dbPath: string;
+  databaseUrl: string | null;
   userAgent: string;
   port: number;
   engine: EngineConfig;
@@ -70,6 +71,15 @@ const integer = ({
   return ok(value);
 };
 
+const POSTGRES_URL = /^postgres(ql)?:\/\//;
+
+const databaseUrl = (raw: string | undefined): Result<string | null, string> => {
+  if (raw === undefined) return ok(null);
+  return POSTGRES_URL.test(raw)
+    ? ok(raw)
+    : err("database url must start with postgres:// or postgresql://");
+};
+
 const defaultThreads = (cpuCount: number) => Math.min(8, Math.max(1, cpuCount - 2));
 
 export const loadConfig = ({
@@ -114,14 +124,18 @@ export const loadConfig = ({
     fallback: 4173,
   });
 
-  const errors = [depth, threads, hashMb, port].flatMap((setting) =>
+  const database = databaseUrl(clean(env.CHESS_REVIEW_DATABASE_URL));
+
+  const errors = [depth, threads, hashMb, port, database].flatMap((setting) =>
     setting.ok ? [] : [setting.error],
   );
-  if (!depth.ok || !threads.ok || !hashMb.ok || !port.ok) return err(errors);
+  if (!depth.ok || !threads.ok || !hashMb.ok || !port.ok || !database.ok)
+    return err(errors);
 
   return ok({
     username: username?.toLowerCase() ?? null,
     dbPath: clean(flags.db) ?? clean(env.CHESS_REVIEW_DB) ?? "data/chess-review.db",
+    databaseUrl: database.value,
     userAgent: userAgent(clean(flags.contact) ?? clean(env.CHESS_REVIEW_CONTACT)),
     port: port.value,
     engine: {
