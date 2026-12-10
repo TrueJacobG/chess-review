@@ -111,6 +111,16 @@ export const gameDetailSchema = z.object({
 
 export const batchSchema = z.object({ queued: z.number() });
 
+export const evaluateRequestSchema = z.object({ fen: z.string().min(1).max(100) });
+
+export const positionEvalSchema = z.object({
+  whiteWin: z.number(),
+  score: scoreSchema,
+  bestUci: z.string().nullable(),
+  pv: z.array(z.string()),
+  depth: z.number(),
+});
+
 export const syncSummarySchema = z.object({
   monthsFetched: z.number(),
   gamesStored: z.number(),
@@ -169,3 +179,4 @@ export type GamesPage = z.infer<typeof gamesPageSchema>;
 export type RecentPlayers = z.infer<typeof recentPlayersSchema>;
 export type GameDetail = z.infer<typeof gameDetailSchema>;
 export type SyncSummaryDto = z.infer<typeof syncSummarySchema>;
+export type PositionEvalDto = z.infer<typeof positionEvalSchema>;
