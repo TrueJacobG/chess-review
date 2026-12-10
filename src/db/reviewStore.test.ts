@@ -34,20 +34,20 @@ const review = (): GameReview => ({
 describe("review store", () => {
   let reviews: ReviewStore;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     const db = openDb(":memory:");
-    createGameStore(db).saveMonth("opponent", "2024-01", [game()], analyzedAt);
+    await createGameStore(db).saveMonth("opponent", "2024-01", [game()], analyzedAt);
     reviews = createReviewStore(db);
   });
 
-  it("round-trips a review with its engine settings", () => {
-    reviews.saveReview(game().uuid, review(), {
+  it("round-trips a review with its engine settings", async () => {
+    await reviews.saveReview(game().uuid, review(), {
       engine: "Stockfish 19",
       depth: 18,
       analyzedAt,
     });
 
-    expect(reviews.getReview(game().uuid)).toEqual({
+    expect(await reviews.getReview(game().uuid)).toEqual({
       review: review(),
       engine: "Stockfish 19",
       depth: 18,
@@ -55,39 +55,39 @@ describe("review store", () => {
     });
   });
 
-  it("returns null for a game that was never analyzed", () => {
-    expect(reviews.getReview(game().uuid)).toBeNull();
+  it("returns null for a game that was never analyzed", async () => {
+    expect(await reviews.getReview(game().uuid)).toBeNull();
   });
 
-  it("replaces the previous review when a game is analyzed again", () => {
-    reviews.saveReview(game().uuid, review(), {
+  it("replaces the previous review when a game is analyzed again", async () => {
+    await reviews.saveReview(game().uuid, review(), {
       engine: "Stockfish 18",
       depth: 12,
       analyzedAt,
     });
     const deeper = { ...review(), accuracy: { white: 80, black: 70 } };
 
-    reviews.saveReview(game().uuid, deeper, {
+    await reviews.saveReview(game().uuid, deeper, {
       engine: "Stockfish 19",
       depth: 18,
       analyzedAt,
     });
 
-    expect(reviews.getReview(game().uuid)).toMatchObject({
+    expect(await reviews.getReview(game().uuid)).toMatchObject({
       review: { accuracy: { white: 80, black: 70 }, moves: review().moves },
       engine: "Stockfish 19",
       depth: 18,
     });
   });
 
-  it("lists which games are analyzed and how deeply", () => {
-    reviews.saveReview(game().uuid, review(), {
+  it("lists which games are analyzed and how deeply", async () => {
+    await reviews.saveReview(game().uuid, review(), {
       engine: "Stockfish 19",
       depth: 18,
       analyzedAt,
     });
 
-    expect(reviews.reviewedGames()).toEqual(
+    expect(await reviews.reviewedGames()).toEqual(
       new Map([[game().uuid, { depth: 18, analyzedAt, accuracy: review().accuracy }]]),
     );
   });

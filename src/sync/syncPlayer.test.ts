@@ -33,7 +33,11 @@ describe("syncPlayer", () => {
       ok: true,
       value: { monthsFetched: 3, gamesStored: 3, gamesSkipped: 0 },
     });
-    expect(store.listGames(user).map((g) => g.uuid)).toEqual(["jan", "feb", "mar"]);
+    expect((await store.listGames(user)).map((g) => g.uuid)).toEqual([
+      "jan",
+      "feb",
+      "mar",
+    ]);
   });
 
   it("skips months that were fetched after they were complete", async () => {
@@ -101,7 +105,7 @@ describe("syncPlayer", () => {
       user,
     );
 
-    const stored = store.listGames(user);
+    const stored = await store.listGames(user);
     expect(stored).toHaveLength(3);
     expect(stored.find((g) => g.uuid === "mar")?.accuracies).toEqual({
       white: 93,
@@ -130,7 +134,7 @@ describe("syncPlayer", () => {
 
     expect(first).toEqual({ ok: false, error: "rate-limited" });
     expect(limited.calls).toEqual([`list:${user}`, "get:2024-01", "get:2024-02"]);
-    expect([...store.syncedMonths(user).keys()]).toEqual(["2024-01"]);
+    expect([...(await store.syncedMonths(user)).keys()]).toEqual(["2024-01"]);
 
     const resumed = fakeClient(games);
     await syncPlayer(
@@ -171,7 +175,7 @@ describe("syncPlayer", () => {
     );
 
     expect(result).toEqual({ ok: false, error: "not-found" });
-    expect(store.syncedMonths(user).size).toBe(0);
+    expect((await store.syncedMonths(user)).size).toBe(0);
   });
 
   it("stores under the lowercased username", async () => {
@@ -180,6 +184,6 @@ describe("syncPlayer", () => {
     await syncPlayer({ client, store, now: at("2024-03-15T10:00:00.000Z") }, "Player");
 
     expect(calls[0]).toBe(`list:${user}`);
-    expect(store.syncedMonths(user).size).toBe(3);
+    expect((await store.syncedMonths(user)).size).toBe(3);
   });
 });

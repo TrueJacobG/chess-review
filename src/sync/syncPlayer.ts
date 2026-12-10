@@ -45,7 +45,7 @@ export const syncPlayer = async (
   const archives = await client.listArchives(player);
   if (!archives.ok) return err(archives.error);
 
-  const synced = store.syncedMonths(player);
+  const synced = await store.syncedMonths(player);
   const pending = archives.value
     .map(toArchiveMonth)
     .filter((month) => month !== null)
@@ -56,7 +56,7 @@ export const syncPlayer = async (
   for (const month of pending) {
     const archive = await client.getArchive(month.url);
     if (!archive.ok) return err(archive.error);
-    store.saveMonth(player, month.month, archive.value.games, now());
+    await store.saveMonth(player, month.month, archive.value.games, now());
     summary.monthsFetched += 1;
     summary.gamesStored += archive.value.games.length;
     summary.gamesSkipped += archive.value.skipped;

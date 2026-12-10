@@ -2,10 +2,15 @@ import type { GameReview } from "../analysis/types.ts";
 import type { Game } from "../chesscom/game.ts";
 import type { ReviewStore } from "../db/reviewStore.ts";
 
-export const loadReviews = (games: Game[], store: ReviewStore): Map<string, GameReview> =>
-  new Map(
-    games.flatMap((game): [string, GameReview][] => {
-      const stored = store.getReview(game.uuid);
-      return stored ? [[game.uuid, stored.review]] : [];
+export const loadReviews = async (
+  games: Game[],
+  store: ReviewStore,
+): Promise<Map<string, GameReview>> => {
+  const stored = await Promise.all(games.map((game) => store.getReview(game.uuid)));
+  return new Map(
+    games.flatMap((game, index): [string, GameReview][] => {
+      const review = stored[index]?.review;
+      return review ? [[game.uuid, review]] : [];
     }),
   );
+};

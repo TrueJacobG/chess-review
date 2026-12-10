@@ -100,13 +100,13 @@ export const createApp = (deps: AppDeps) => {
   const invalidUsername = (reply: FastifyReply) =>
     problem(reply, 400, "invalid-username", "Not a valid chess.com username");
 
-  const findGame = (username: string, uuid: string): Game | null => {
-    const game = deps.games.getGame(uuid);
+  const findGame = async (username: string, uuid: string): Promise<Game | null> => {
+    const game = await deps.games.getGame(uuid);
     return game && colorOf(game, username) ? game : null;
   };
 
-  const detailOf = (game: Game, username: string): GameDetail | null => {
-    const stored = deps.reviews.getReview(game.uuid);
+  const detailOf = async (game: Game, username: string): Promise<GameDetail | null> => {
+    const stored = await deps.reviews.getReview(game.uuid);
     const reviewed = stored
       ? {
           depth: stored.depth,
@@ -144,7 +144,7 @@ export const createApp = (deps: AppDeps) => {
   });
 
   app.get("/api/players", async () => ({
-    players: deps.games.recentPlayers(RECENT_PLAYERS).map((player) => ({
+    players: (await deps.games.recentPlayers(RECENT_PLAYERS)).map((player) => ({
       ...player,
       lastActiveAt: player.lastActiveAt.toISOString(),
     })),
@@ -156,9 +156,9 @@ export const createApp = (deps: AppDeps) => {
     const query = gamesQuerySchema.safeParse(request.query);
     if (!query.success) return problem(reply, 400, "invalid-query", "Invalid filters");
     const history = buildHistory(
-      deps.games.listGames(username),
+      await deps.games.listGames(username),
       username,
-      deps.reviews.reviewedGames(),
+      await deps.reviews.reviewedGames(),
     ).map((summary) => ({ ...summary, analysis: analysisOf(summary.uuid) }));
     return { username, ...pageOf(history, query.data) };
   });
@@ -166,8 +166,8 @@ export const createApp = (deps: AppDeps) => {
   app.get<GameParams>("/api/players/:username/games/:uuid", async (request, reply) => {
     const username = parseUsername(request.params.username);
     if (!username) return invalidUsername(reply);
-    const game = findGame(username, request.params.uuid);
-    const detail = game ? detailOf(game, username) : null;
+    const game = await findGame(username, request.params.uuid);
+    const detail = game ? await detailOf(game, username) : null;
     if (!detail) return problem(reply, 404, "game-not-found", "Game not found");
     return detail;
   });
@@ -177,10 +177,11 @@ export const createApp = (deps: AppDeps) => {
     async (request, reply) => {
       const username = parseUsername(request.params.username);
       if (!username) return invalidUsername(reply);
-      const game = findGame(username, request.params.uuid);
+      const game = await findGame(username, request.params.uuid);
       if (!game) return problem(reply, 404, "game-not-found", "Game not found");
       const depth = request.query.depth === "deep" ? depths.deep : depths.quick;
-      const reviewedDepth = deps.reviews.reviewedGames().get(game.uuid)?.depth ?? 0;
+      const reviewedDepth =
+        (await deps.reviews.reviewedGames()).get(game.uuid)?.depth ?? 0;
       if (reviewedDepth < depth) queue.enqueue(game, depth, true);
       return detailOf(game, username);
     },
@@ -195,9 +196,8 @@ export const createApp = (deps: AppDeps) => {
       if (!Number.isInteger(last) || last < 1 || last > BATCH_MAX) {
         return problem(reply, 400, "invalid-query", "Invalid batch size");
       }
-      const reviewed = deps.reviews.reviewedGames();
-      const pending = deps.games
-        .listGames(username)
+      const reviewed = await deps.reviews.reviewedGames();
+      const pending = (await deps.games.listGames(username))
         .toReversed()
         .filter((game) => !reviewed.has(game.uuid) && analysisOf(game.uuid) === null)
         .slice(0, last);
@@ -209,8 +209,9 @@ export const createApp = (deps: AppDeps) => {
   app.get<PlayerParams>("/api/players/:username/stats", async (request, reply) => {
     const username = parseUsername(request.params.username);
     if (!username) return invalidUsername(reply);
-    const games = deps.games.listGames(username);
-    return computeStats({ username, games, reviews: loadReviews(games, deps.reviews) });
+    const games = await deps.games.listGames(username);
+    const reviews = await loadReviews(games, deps.reviews);
+    return computeStats({ username, games, reviews });
   });
 
   app.post<PlayerParams & { Querystring: { force?: string } }>(

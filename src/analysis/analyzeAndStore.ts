@@ -19,7 +19,7 @@ export const analyzeAndStore = async (
 ): Promise<Result<GameReview, AnalyzeError>> => {
   const result = await analyzeGame(engine, game, onProgress, depth);
   if (!result.ok) return err(result.error);
-  reviews.saveReview(game.uuid, result.value, {
+  await reviews.saveReview(game.uuid, result.value, {
     engine: engine.name,
     depth,
     analyzedAt: now(),

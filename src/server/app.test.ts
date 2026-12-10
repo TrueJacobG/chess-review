@@ -20,11 +20,11 @@ const steadyEngine: Engine = {
   close: () => {},
 };
 
-const build = (options: { engine?: EngineError; syncError?: "not-found" } = {}) => {
+const build = async (options: { engine?: EngineError; syncError?: "not-found" } = {}) => {
   const synced: string[] = [];
   const db = openDb(":memory:");
   const games = createGameStore(db);
-  games.saveMonth(
+  await games.saveMonth(
     "player",
     "2023-11",
     [game({ pgn }), game({ uuid: "newer", playedAt: "2024-02-01T00:00:00.000Z", pgn })],
@@ -46,16 +46,18 @@ const build = (options: { engine?: EngineError; syncError?: "not-found" } = {}) 
         : ok({ monthsFetched: 2, gamesStored: 5, gamesSkipped: 1 });
     },
   });
-  return Object.assign(app, { synced });
+  return { app: Object.assign(app, { synced }) };
 };
+
+type TestApp = Awaited<ReturnType<typeof build>>["app"];
 
 const base = "/api/players/Player";
 
 describe("api", () => {
-  let app: ReturnType<typeof build>;
+  let app: TestApp;
 
-  beforeEach(() => {
-    app = build();
+  beforeEach(async () => {
+    ({ app } = await build());
   });
   afterEach(() => app.close());
 
@@ -199,7 +201,7 @@ describe("api", () => {
 
 describe("players api", () => {
   it("lists recently synced players", async () => {
-    const app = build();
+    const { app } = await build();
 
     const response = await app.inject({ method: "GET", url: "/api/players" });
 
@@ -210,7 +212,7 @@ describe("players api", () => {
   });
 
   it("pages and filters a player's games", async () => {
-    const app = build();
+    const { app } = await build();
 
     const response = await app.inject({
       method: "GET",
@@ -226,7 +228,7 @@ describe("players api", () => {
   });
 
   it("rejects invalid filters", async () => {
-    const app = build();
+    const { app } = await build();
 
     const response = await app.inject({ method: "GET", url: `${base}/games?limit=0` });
 
@@ -235,7 +237,7 @@ describe("players api", () => {
   });
 
   it("rejects an invalid username", async () => {
-    const app = build();
+    const { app } = await build();
 
     const response = await app.inject({ method: "GET", url: "/api/players/a/games" });
 
@@ -245,7 +247,7 @@ describe("players api", () => {
   });
 
   it("does not show a game through a player who did not play it", async () => {
-    const app = build();
+    const { app } = await build();
 
     const response = await app.inject({
       method: "GET",
@@ -257,7 +259,7 @@ describe("players api", () => {
   });
 
   it("syncs a player at most once per interval unless forced", async () => {
-    const app = build();
+    const { app } = await build();
 
     await app.inject({ method: "POST", url: `${base}/sync` });
     await app.inject({ method: "POST", url: `${base}/sync` });
@@ -270,7 +272,7 @@ describe("players api", () => {
 
 describe("api failures", () => {
   it("reports a missing Stockfish on the game's analysis status", async () => {
-    const app = build({ engine: "not-found" });
+    const { app } = await build({ engine: "not-found" });
 
     await app.inject({ method: "POST", url: `${base}/games/${game().uuid}/analyze` });
     await app.analysisIdle();
@@ -287,7 +289,7 @@ describe("api failures", () => {
   });
 
   it("maps an unknown chess.com user to 404 on sync", async () => {
-    const app = build({ syncError: "not-found" });
+    const { app } = await build({ syncError: "not-found" });
 
     const response = await app.inject({ method: "POST", url: `${base}/sync` });
 
@@ -296,14 +298,14 @@ describe("api failures", () => {
   });
 
   describe("evaluate", () => {
-    let app: ReturnType<typeof build>;
-    beforeEach(() => {
-      app = build();
+    let app: TestApp;
+    beforeEach(async () => {
+      ({ app } = await build());
     });
     afterEach(() => app.close());
     const afterE4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
     const mated = "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3";
-    const evaluate = (target: ReturnType<typeof build>, fen: string) =>
+    const evaluate = (target: TestApp, fen: string) =>
       target.inject({ method: "POST", url: "/api/engine/evaluate", payload: { fen } });
 
     it("returns white's view, the best move and the quick depth", async () => {
@@ -339,7 +341,7 @@ describe("api failures", () => {
     });
 
     it("reports a missing engine", async () => {
-      const missing = build({ engine: "not-found" });
+      const { app: missing } = await build({ engine: "not-found" });
 
       const response = await evaluate(missing, afterE4);
 

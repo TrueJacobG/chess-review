@@ -51,13 +51,13 @@ export const runAnalyze = async (args: string[]): Promise<number> => {
   }
 
   const db = openDb(config.dbPath);
-  const games = createGameStore(db).listGames(username);
+  const games = await createGameStore(db).listGames(username);
   if (games.length === 0) {
     console.error("error: no games stored yet, run `chess-review sync` first");
     return 1;
   }
   const reviews = createReviewStore(db);
-  const selected = selectGames(games, reviews.reviewedGames(), {
+  const selected = selectGames(games, await reviews.reviewedGames(), {
     uuid: values.uuid,
     last,
     all: values.all === true,

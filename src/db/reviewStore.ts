@@ -15,9 +15,9 @@ export type ReviewedGame = {
 export type StoredReview = ReviewMeta & { review: GameReview };
 
 export type ReviewStore = {
-  saveReview(gameUuid: string, review: GameReview, meta: ReviewMeta): void;
-  getReview(gameUuid: string): StoredReview | null;
-  reviewedGames(): Map<string, ReviewedGame>;
+  saveReview(gameUuid: string, review: GameReview, meta: ReviewMeta): Promise<void>;
+  getReview(gameUuid: string): Promise<StoredReview | null>;
+  reviewedGames(): Promise<Map<string, ReviewedGame>>;
 };
 
 const score = z.object({ kind: z.enum(["cp", "mate"]), value: z.number() });
@@ -68,7 +68,7 @@ const toRow = (gameUuid: string, move: MoveReview): typeof moveReviews.$inferIns
 });
 
 export const createReviewStore = (db: Db): ReviewStore => ({
-  saveReview: (gameUuid, review, meta) => {
+  saveReview: async (gameUuid, review, meta) => {
     db.transaction((tx) => {
       tx.delete(moveReviews).where(eq(moveReviews.gameUuid, gameUuid)).run();
       const header = {
@@ -88,7 +88,7 @@ export const createReviewStore = (db: Db): ReviewStore => ({
     });
   },
 
-  getReview: (gameUuid) => {
+  getReview: async (gameUuid) => {
     const header = db
       .select()
       .from(gameReviews)
@@ -119,7 +119,7 @@ export const createReviewStore = (db: Db): ReviewStore => ({
     };
   },
 
-  reviewedGames: () =>
+  reviewedGames: async () =>
     new Map(
       db
         .select()
