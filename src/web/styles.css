@@ -10,6 +10,7 @@
   --color-muted: #71717a;
   --color-accent: #4f46e5;
   --color-accent-soft: #eef2ff;
+  --color-on-accent: #ffffff;
   --color-best: #16a34a;
   --color-good: #4d7c0f;
   --color-inaccuracy: #ca8a04;
@@ -30,6 +31,7 @@
     --color-muted: #a1a1aa;
     --color-accent: #818cf8;
     --color-accent-soft: #1e1b4b;
+    --color-on-accent: #0b0b1a;
     --color-best: #4ade80;
     --color-good: #a3e635;
     --color-inaccuracy: #facc15;

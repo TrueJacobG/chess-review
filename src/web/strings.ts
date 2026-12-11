@@ -4,6 +4,25 @@ export const t = {
     `Downloading Stockfish to your browser: ${Math.round(percent * 100)}%`,
   homeTitle: "Review chess.com games",
   homeIntro: "Type a chess.com username or paste a profile link.",
+  homeFeatures: [
+    {
+      title: "Every mistake, explained",
+      text: "Accuracy for both sides, each inaccuracy, mistake and blunder, and the move Stockfish would play.",
+    },
+    {
+      title: "Play the better line",
+      text: "Step through the engine line or play on from any position against Stockfish.",
+    },
+    {
+      title: "Patterns across games",
+      text: "Stats on openings, game phases and time trouble, plus your rating trend.",
+    },
+  ],
+  sourceLink: "Source on GitHub",
+  footerHosted:
+    "Stockfish runs in your browser. Games come from the chess.com public API.",
+  footerLocal:
+    "Stockfish runs on your machine. Games come from the chess.com public API.",
   searchLabel: "chess.com username",
   searchPlaceholder: "username",
   open: "Open",

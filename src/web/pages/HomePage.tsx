@@ -122,6 +122,18 @@ export const HomePage = () => {
           </p>
         )}
         {recent.data && <RecentList players={recent.data.players} filter={value} />}
+        <ul className="mt-14 grid gap-3 sm:grid-cols-3">
+          {t.homeFeatures.map((feature) => (
+            <li
+              key={feature.title}
+              className="rounded-xl border border-line bg-surface p-4"
+              data-testid="home-feature"
+            >
+              <h3 className="text-sm font-semibold">{feature.title}</h3>
+              <p className="mt-1 text-sm text-muted">{feature.text}</p>
+            </li>
+          ))}
+        </ul>
       </div>
     </Shell>
   );
