@@ -2,29 +2,37 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import fastifyStatic from "@fastify/static";
 import Fastify, { type FastifyReply } from "fastify";
+import {
+  analyzeErrorType,
+  createAnalysisQueue,
+  type RunAnalysis,
+} from "../analysis/analysisQueue.ts";
 import { analyzeAndStore } from "../analysis/analyzeAndStore.ts";
 import { analyzePosition } from "../analysis/analyzePosition.ts";
 import { parseGame } from "../analysis/parseGame.ts";
+import { reviewFromEvals } from "../analysis/reviewFromEvals.ts";
 import { colorOf } from "../analysis/summary.ts";
 import type { ClientError } from "../chesscom/client.ts";
 import type { Game } from "../chesscom/game.ts";
 import { LOCAL_DEVICE } from "../db/device.ts";
 import type { GameStore } from "../db/gameStore.ts";
 import type { ReviewStore, StoredReview } from "../db/reviewStore.ts";
-import type { Result } from "../result.ts";
+import type { EngineProvider } from "../engine/engineProvider.ts";
+import { err, type Result } from "../result.ts";
 import {
   evaluateRequestSchema,
   type GameDetail,
   gamesQuerySchema,
   type LineMove,
+  reviewUploadSchema,
   type SyncSummaryDto,
 } from "../shared/api.ts";
 import { parseUsername } from "../shared/username.ts";
 import { computeStats } from "../stats/computeStats.ts";
 import { loadReviews } from "../stats/loadReviews.ts";
-import { createAnalysisQueue, type RunAnalysis } from "./analysisQueue.ts";
-import type { EngineProvider } from "./engineProvider.ts";
 import { buildHistory, pageOf } from "./history.ts";
+import { type HostedDeps, registerHosted } from "./hosted.ts";
+import { sendProblem } from "./problem.ts";
 import { summarize } from "./summarize.ts";
 import { createSyncScheduler } from "./syncScheduler.ts";
 
@@ -42,6 +50,7 @@ export type AppDeps = {
   now: () => Date;
   sync: (username: string) => Promise<Result<SyncSummaryDto, ClientError>>;
   staticDir?: string;
+  hosted?: HostedDeps;
 };
 
 type PlayerParams = { Params: { username: string } };
@@ -52,6 +61,7 @@ const QUICK_DEPTH = 12;
 const EXPLORE_DEPTH = 14;
 const BATCH_MAX = 50;
 const SYNC_INTERVAL_MS = 10 * 60 * 1000;
+const BODY_LIMIT = 1024 * 1024;
 
 const toReviewDto = (stored: StoredReview): NonNullable<GameDetail["review"]> => ({
   engine: stored.engine,
@@ -76,13 +86,14 @@ const lineOf = (game: Game): LineMove[] => {
 };
 
 export const createApp = (deps: AppDeps) => {
-  const app = Fastify();
+  const app = Fastify({ bodyLimit: BODY_LIMIT });
   app.decorateRequest("deviceId", LOCAL_DEVICE);
+  if (deps.hosted) registerHosted(app, deps.hosted, deps.now);
   const depths = { quick: Math.min(QUICK_DEPTH, deps.depth), deep: deps.depth };
 
-  const runAnalysis: RunAnalysis = async (game, depth, onProgress) => {
+  const runAnalysis: RunAnalysis<Game> = async (game, depth, onProgress) => {
     const engine = await deps.engine.get();
-    if (!engine.ok) return engine;
+    if (!engine.ok) return err(analyzeErrorType(engine.error));
     const result = await analyzeAndStore(
       {
         engine: engine.value,
@@ -94,8 +105,9 @@ export const createApp = (deps: AppDeps) => {
       game,
       onProgress,
     );
-    if (!result.ok && result.error !== "invalid-pgn") deps.engine.reset();
-    return result;
+    if (result.ok) return result;
+    if (result.error !== "invalid-pgn") deps.engine.reset();
+    return err(analyzeErrorType(result.error));
   };
   const queue = createAnalysisQueue(runAnalysis);
   const analysisOf = (uuid: string) => queue.status(uuid)?.state ?? null;
@@ -105,11 +117,10 @@ export const createApp = (deps: AppDeps) => {
     minIntervalMs: SYNC_INTERVAL_MS,
   });
 
-  const problem = (reply: FastifyReply, status: number, code: string, title: string) =>
-    reply
-      .code(status)
-      .type("application/problem+json")
-      .send({ type: `urn:chess-review:${code}`, title, status });
+  const problem = sendProblem;
+
+  const invalidReview = (reply: FastifyReply) =>
+    problem(reply, 400, "invalid-review", "The evaluations do not fit this game");
 
   const invalidUsername = (reply: FastifyReply) =>
     problem(reply, 400, "invalid-username", "Not a valid chess.com username");
@@ -144,22 +155,25 @@ export const createApp = (deps: AppDeps) => {
       : null;
   };
 
-  app.post("/api/engine/evaluate", async (request, reply) => {
-    const body = evaluateRequestSchema.safeParse(request.body);
-    if (!body.success) return problem(reply, 400, "invalid-fen", "Not a valid position");
-    const engine = await deps.engine.get();
-    if (!engine.ok) return problem(reply, 503, "engine-missing", "Stockfish not found");
-    const depth = Math.min(EXPLORE_DEPTH, deps.depth);
-    const result = await analyzePosition(engine.value, body.data.fen, depth);
-    if (result.ok) return { ...result.value, depth };
-    if (result.error === "invalid-fen") {
-      return problem(reply, 400, "invalid-fen", "Not a valid position");
-    }
-    deps.engine.reset();
-    return result.error === "not-found"
-      ? problem(reply, 503, "engine-missing", "Stockfish not found")
-      : problem(reply, 503, "engine-crashed", "Stockfish stopped unexpectedly");
-  });
+  if (!deps.hosted) {
+    app.post("/api/engine/evaluate", async (request, reply) => {
+      const body = evaluateRequestSchema.safeParse(request.body);
+      if (!body.success)
+        return problem(reply, 400, "invalid-fen", "Not a valid position");
+      const engine = await deps.engine.get();
+      if (!engine.ok) return problem(reply, 503, "engine-missing", "Stockfish not found");
+      const depth = Math.min(EXPLORE_DEPTH, deps.depth);
+      const result = await analyzePosition(engine.value, body.data.fen, depth);
+      if (result.ok) return { ...result.value, depth };
+      if (result.error === "invalid-fen") {
+        return problem(reply, 400, "invalid-fen", "Not a valid position");
+      }
+      deps.engine.reset();
+      return result.error === "not-found"
+        ? problem(reply, 503, "engine-missing", "Stockfish not found")
+        : problem(reply, 503, "engine-crashed", "Stockfish stopped unexpectedly");
+    });
+  }
 
   app.get("/api/players", async (request) => ({
     players: (await deps.games.recentPlayers(request.deviceId, RECENT_PLAYERS)).map(
@@ -192,39 +206,65 @@ export const createApp = (deps: AppDeps) => {
     return detail;
   });
 
-  app.post<GameParams & { Querystring: { depth?: string } }>(
-    "/api/players/:username/games/:uuid/analyze",
-    async (request, reply) => {
-      const username = parseUsername(request.params.username);
-      if (!username) return invalidUsername(reply);
-      const game = await findGame(username, request.params.uuid);
-      if (!game) return problem(reply, 404, "game-not-found", "Game not found");
-      const depth = request.query.depth === "deep" ? depths.deep : depths.quick;
-      const reviewedDepth =
-        (await deps.reviews.reviewedGames(request.deviceId)).get(game.uuid)?.depth ?? 0;
-      if (reviewedDepth < depth) queue.enqueue(game, depth, true);
-      return detailOf(game, username, request.deviceId);
-    },
-  );
+  if (!deps.hosted) {
+    app.post<GameParams & { Querystring: { depth?: string } }>(
+      "/api/players/:username/games/:uuid/analyze",
+      async (request, reply) => {
+        const username = parseUsername(request.params.username);
+        if (!username) return invalidUsername(reply);
+        const game = await findGame(username, request.params.uuid);
+        if (!game) return problem(reply, 404, "game-not-found", "Game not found");
+        const depth = request.query.depth === "deep" ? depths.deep : depths.quick;
+        const reviewedDepth =
+          (await deps.reviews.reviewedGames(request.deviceId)).get(game.uuid)?.depth ?? 0;
+        if (reviewedDepth < depth) queue.enqueue(game, depth, true);
+        return detailOf(game, username, request.deviceId);
+      },
+    );
 
-  app.post<PlayerParams & { Querystring: { last?: string } }>(
-    "/api/players/:username/analyze",
-    async (request, reply) => {
-      const username = parseUsername(request.params.username);
-      if (!username) return invalidUsername(reply);
-      const last = Number(request.query.last ?? "10");
-      if (!Number.isInteger(last) || last < 1 || last > BATCH_MAX) {
-        return problem(reply, 400, "invalid-query", "Invalid batch size");
-      }
-      const reviewed = await deps.reviews.reviewedGames(request.deviceId);
-      const pending = (await deps.games.listGames(username))
-        .toReversed()
-        .filter((game) => !reviewed.has(game.uuid) && analysisOf(game.uuid) === null)
-        .slice(0, last);
-      for (const game of pending) queue.enqueue(game, depths.quick, false);
-      return { queued: pending.length };
-    },
-  );
+    app.post<PlayerParams & { Querystring: { last?: string } }>(
+      "/api/players/:username/analyze",
+      async (request, reply) => {
+        const username = parseUsername(request.params.username);
+        if (!username) return invalidUsername(reply);
+        const last = Number(request.query.last ?? "10");
+        if (!Number.isInteger(last) || last < 1 || last > BATCH_MAX) {
+          return problem(reply, 400, "invalid-query", "Invalid batch size");
+        }
+        const reviewed = await deps.reviews.reviewedGames(request.deviceId);
+        const pending = (await deps.games.listGames(username))
+          .toReversed()
+          .filter((game) => !reviewed.has(game.uuid) && analysisOf(game.uuid) === null)
+          .slice(0, last);
+        for (const game of pending) queue.enqueue(game, depths.quick, false);
+        return { queued: pending.length };
+      },
+    );
+  }
+
+  app.get("/api/config", async () => ({ mode: deps.hosted ? "hosted" : "local" }));
+
+  if (deps.hosted) {
+    app.post<GameParams>(
+      "/api/players/:username/games/:uuid/review",
+      async (request, reply) => {
+        const username = parseUsername(request.params.username);
+        if (!username) return invalidUsername(reply);
+        const body = reviewUploadSchema.safeParse(request.body);
+        if (!body.success) return invalidReview(reply);
+        const game = await findGame(username, request.params.uuid);
+        if (!game) return problem(reply, 404, "game-not-found", "Game not found");
+        const review = reviewFromEvals(game.pgn, body.data.positions);
+        if (!review.ok) return invalidReview(reply);
+        await deps.reviews.saveReview(request.deviceId, game.uuid, review.value, {
+          engine: body.data.engine,
+          depth: body.data.depth,
+          analyzedAt: deps.now(),
+        });
+        return detailOf(game, username, request.deviceId);
+      },
+    );
+  }
 
   app.get<PlayerParams>("/api/players/:username/stats", async (request, reply) => {
     const username = parseUsername(request.params.username);
@@ -251,7 +291,13 @@ export const createApp = (deps: AppDeps) => {
 
   if (deps.staticDir && existsSync(deps.staticDir)) {
     const staticDir = deps.staticDir;
-    app.register(fastifyStatic, { root: staticDir });
+    app.register(fastifyStatic, {
+      root: staticDir,
+      setHeaders: (response, path) => {
+        if (path.startsWith(join(staticDir, "engine")))
+          response.header("cache-control", "public, max-age=31536000, immutable");
+      },
+    });
     app.setNotFoundHandler((request, reply) => {
       if (request.method !== "GET" || request.url.startsWith("/api/")) {
         return problem(reply, 404, "not-found", "Not found");

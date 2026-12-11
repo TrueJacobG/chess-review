@@ -2,11 +2,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createGameStore } from "../db/gameStore.ts";
 import { openDb } from "../db/open.ts";
 import { createReviewStore } from "../db/reviewStore.ts";
+import { createEngineProvider } from "../engine/engineProvider.ts";
 import type { Engine, EngineError } from "../engine/types.ts";
 import { err, ok } from "../result.ts";
 import { game } from "../testing/fixtures.ts";
 import { createApp } from "./app.ts";
-import { createEngineProvider } from "./engineProvider.ts";
 
 const pgn = '[Event "x"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0';
 const now = () => new Date("2026-12-09T20:00:00.000Z");

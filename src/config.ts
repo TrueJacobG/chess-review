@@ -12,7 +12,11 @@ export type EngineConfig = {
   hashMb: number;
 };
 
+export type Mode = "local" | "hosted";
+
 export type Config = {
+  mode: Mode;
+  host: string;
   username: string | null;
   dbPath: string;
   databaseUrl: string | null;
@@ -80,6 +84,24 @@ const databaseUrl = (raw: string | undefined): Result<string | null, string> => 
     : err("database url must start with postgres:// or postgresql://");
 };
 
+const LOOPBACK = "127.0.0.1";
+
+const modeOf = (raw: string | undefined): Result<Mode, string> => {
+  if (raw === undefined || raw === "local") return ok("local");
+  if (raw === "hosted") return ok("hosted");
+  return err(`mode must be "local" or "hosted", got "${raw}"`);
+};
+
+const hostOf = (
+  raw: string | undefined,
+  mode: Result<Mode, string>,
+): Result<string, string> => {
+  if (raw === undefined || raw === LOOPBACK) return ok(LOOPBACK);
+  return mode.ok && mode.value === "hosted"
+    ? ok(raw)
+    : err("host can only change with CHESS_REVIEW_MODE=hosted");
+};
+
 const defaultThreads = (cpuCount: number) => Math.min(8, Math.max(1, cpuCount - 2));
 
 export const loadConfig = ({
@@ -125,14 +147,26 @@ export const loadConfig = ({
   });
 
   const database = databaseUrl(clean(env.CHESS_REVIEW_DATABASE_URL));
+  const mode = modeOf(clean(env.CHESS_REVIEW_MODE));
+  const host = hostOf(clean(env.CHESS_REVIEW_HOST), mode);
 
-  const errors = [depth, threads, hashMb, port, database].flatMap((setting) =>
-    setting.ok ? [] : [setting.error],
+  const errors = [depth, threads, hashMb, port, database, mode, host].flatMap(
+    (setting) => (setting.ok ? [] : [setting.error]),
   );
-  if (!depth.ok || !threads.ok || !hashMb.ok || !port.ok || !database.ok)
+  if (
+    !depth.ok ||
+    !threads.ok ||
+    !hashMb.ok ||
+    !port.ok ||
+    !database.ok ||
+    !mode.ok ||
+    !host.ok
+  )
     return err(errors);
 
   return ok({
+    mode: mode.value,
+    host: host.value,
     username: username?.toLowerCase() ?? null,
     dbPath: clean(flags.db) ?? clean(env.CHESS_REVIEW_DB) ?? "data/chess-review.db",
     databaseUrl: database.value,

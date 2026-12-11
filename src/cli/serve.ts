@@ -1,20 +1,19 @@
+import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { createChessComClient } from "../chesscom/client.ts";
 import { openStores } from "../db/openStores.ts";
 import { createEngine } from "../engine/engine.ts";
+import { createEngineProvider } from "../engine/engineProvider.ts";
 import { spawnTransport } from "../engine/spawnTransport.ts";
 import { createApp, defaultStaticDir } from "../server/app.ts";
-import { createEngineProvider } from "../server/engineProvider.ts";
 import { syncPlayer } from "../sync/syncPlayer.ts";
 import { parseServeCli } from "./shared.ts";
-
-const HOST = "127.0.0.1";
 
 export const runServe = async (args: string[]): Promise<number> => {
   const cli = parseServeCli(args);
   if (!cli.ok) return cli.error;
   const { config } = cli.value;
-  const { username, userAgent, port, engine: engineConfig } = config;
+  const { username, userAgent, port, host, mode, engine: engineConfig } = config;
 
   const stores = await openStores(config);
   const { games } = stores;
@@ -37,6 +36,7 @@ export const runServe = async (args: string[]): Promise<number> => {
     now,
     sync: (player) => syncPlayer({ client, store: games, now }, player),
     staticDir: defaultStaticDir(fileURLToPath(new URL("../..", import.meta.url))),
+    ...(mode === "hosted" ? { hosted: { newDeviceId: randomUUID } } : {}),
   });
 
   const stop = async () => {
@@ -47,8 +47,8 @@ export const runServe = async (args: string[]): Promise<number> => {
   process.once("SIGINT", stop);
   process.once("SIGTERM", stop);
 
-  await app.listen({ host: HOST, port });
-  const url = `http://${HOST}:${port}`;
+  await app.listen({ host, port });
+  const url = `http://${host}:${port}`;
   console.log(`chess-review is running at ${username ? `${url}/p/${username}` : url}`);
   console.log("Press Ctrl+C to stop.");
   return 0;

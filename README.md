@@ -2,6 +2,8 @@
 
 Review your own chess.com games on your own machine. Download your history once, analyze it with Stockfish, and see where you lose points. No account, no upload, no cloud: your games stay in a SQLite file next to the project.
 
+Try it without installing anything at [chess.jakub.gradzewi.cz](https://chess.jakub.gradzewi.cz). The hosted version runs Stockfish in your browser, so the analysis uses your own CPU.
+
 > Status: early. Syncing, Stockfish analysis, the local web view and cross-game stats all work today.
 
 ## What you get
@@ -73,6 +75,8 @@ Everything has a default. Override it with a flag or an environment variable. Fl
 | chess.com username or profile link | first argument | `CHESS_REVIEW_USERNAME` | required, except for `serve` |
 | Database file | `--db <path>` | `CHESS_REVIEW_DB` | `data/chess-review.db` |
 | Postgres instead of SQLite | none | `CHESS_REVIEW_DATABASE_URL` (`postgres://user:password@host:5432/db`) | none, uses the SQLite file |
+| Hosted mode: browser engine, device cookies, rate limits | none | `CHESS_REVIEW_MODE=hosted` | `local` |
+| Address the server binds to (hosted mode only) | none | `CHESS_REVIEW_HOST` | `127.0.0.1` |
 | Contact added to the User-Agent | `--contact <text>` | `CHESS_REVIEW_CONTACT` | none |
 | Stockfish binary | `--engine <path>` | `CHESS_REVIEW_ENGINE` | `stockfish` on your PATH |
 | Web view port | `--port <n>` | `CHESS_REVIEW_PORT` | 4173 |
@@ -124,6 +128,10 @@ Move-level stats only cover games you analyzed. Run `pnpm analyze <username> --a
 ## Privacy
 
 Nothing leaves your machine except requests to `api.chess.com` for the username you give. There is no telemetry. The database lives wherever `--db` points and is git-ignored by default.
+
+## Hosted mode
+
+`CHESS_REVIEW_MODE=hosted` turns `serve` into a small public site. Stockfish runs in the visitor's browser as WebAssembly (the threaded build when the page is cross-origin isolated, the lite single-threaded build otherwise). The browser uploads its evaluations and the server checks them against the stored game before it saves the review. Each browser gets a random device id in an httpOnly cookie: games are shared, reviews and recent players belong to the device. Every address gets 30 syncs, 300 uploads and 600 reads per hour. Hosted mode never starts Stockfish on the server. Use it with `CHESS_REVIEW_DATABASE_URL` and put it behind HTTPS, because the cookie is `Secure`.
 
 ## Roadmap
 
