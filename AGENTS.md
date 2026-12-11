@@ -48,7 +48,7 @@ src/
 └── config.ts   flags + CHESS_REVIEW_* env -> Config, validated
 ```
 
-Data flow: `sync` writes `games`, `analyze` writes `game_reviews` and `move_reviews`, `stats` and `serve` read both. A review is stored once per game and replaced when re-analyzed at a different depth.
+Data flow: `sync` writes `games`, `analyze` writes `game_reviews` and `move_reviews`, `stats` and `serve` read both. A review is stored once per game and device and replaced when re-analyzed at a different depth. The CLI and the local server always use the device `local`; games are shared by all devices. Recent players are the players a device synced (`device_players`).
 
 Dependency direction: `cli` and `server` depend on everything below them. `analysis`, `stats` and `engine` never import from `server`, `cli` or `web`. `web` imports only from `shared` and its own folder.
 

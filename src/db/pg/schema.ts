@@ -48,20 +48,36 @@ export const syncedMonths = pgTable(
   (table) => [primaryKey({ columns: [table.player, table.month] })],
 );
 
-export const gameReviews = pgTable("game_reviews", {
-  gameUuid: text("game_uuid")
-    .primaryKey()
-    .references(() => games.uuid, { onDelete: "cascade" }),
-  engine: text("engine").notNull(),
-  depth: integer("depth").notNull(),
-  analyzedAt: text("analyzed_at").notNull(),
-  accuracyWhite: doublePrecision("accuracy_white"),
-  accuracyBlack: doublePrecision("accuracy_black"),
-});
+export const devicePlayers = pgTable(
+  "device_players",
+  {
+    deviceId: text("device_id").notNull(),
+    player: text("player").notNull(),
+    seenAt: text("seen_at").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.deviceId, table.player] })],
+);
+
+export const gameReviews = pgTable(
+  "game_reviews",
+  {
+    deviceId: text("device_id").notNull(),
+    gameUuid: text("game_uuid")
+      .notNull()
+      .references(() => games.uuid, { onDelete: "cascade" }),
+    engine: text("engine").notNull(),
+    depth: integer("depth").notNull(),
+    analyzedAt: text("analyzed_at").notNull(),
+    accuracyWhite: doublePrecision("accuracy_white"),
+    accuracyBlack: doublePrecision("accuracy_black"),
+  },
+  (table) => [primaryKey({ columns: [table.deviceId, table.gameUuid] })],
+);
 
 export const moveReviews = pgTable(
   "move_reviews",
   {
+    deviceId: text("device_id").notNull(),
     gameUuid: text("game_uuid")
       .notNull()
       .references(() => games.uuid, { onDelete: "cascade" }),
@@ -74,7 +90,7 @@ export const moveReviews = pgTable(
     detail: jsonb("detail").notNull(),
   },
   (table) => [
-    primaryKey({ columns: [table.gameUuid, table.ply] }),
+    primaryKey({ columns: [table.deviceId, table.gameUuid, table.ply] }),
     index("move_reviews_classification_idx").on(table.classification),
     check("move_reviews_color_check", sql`${table.color} in ('w', 'b')`),
     check(

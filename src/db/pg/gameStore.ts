@@ -4,12 +4,12 @@ import {
   fromRow,
   type GameStore,
   type PlayerRow,
-  RECENT_PLAYERS_SQL,
   rankRecent,
+  recentPlayersSql,
   toRow,
 } from "../gameStore.ts";
 import type { PgDb } from "./open.ts";
-import { games, syncedMonths } from "./schema.ts";
+import { devicePlayers, games, syncedMonths } from "./schema.ts";
 
 const CHUNK = 500;
 
@@ -68,8 +68,19 @@ export const createPgGameStore = (db: PgDb): GameStore => ({
     return row ? fromRow(row) : null;
   },
 
-  recentPlayers: async (limit) =>
-    rankRecent(await db.execute<PlayerRow>(RECENT_PLAYERS_SQL), limit),
+  recentPlayers: async (deviceId, limit) =>
+    rankRecent(await db.execute<PlayerRow>(recentPlayersSql(deviceId)), limit),
+
+  touchPlayer: async (deviceId, player, at) => {
+    const seenAt = at.toISOString();
+    await db
+      .insert(devicePlayers)
+      .values({ deviceId, player, seenAt })
+      .onConflictDoUpdate({
+        target: [devicePlayers.deviceId, devicePlayers.player],
+        set: { seenAt: sql`greatest(${devicePlayers.seenAt}, excluded.seen_at)` },
+      });
+  },
 
   syncedMonths: async (player) => {
     const rows = await db

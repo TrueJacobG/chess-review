@@ -42,20 +42,36 @@ export const syncedMonths = sqliteTable(
   (table) => [primaryKey({ columns: [table.player, table.month] })],
 );
 
-export const gameReviews = sqliteTable("game_reviews", {
-  gameUuid: text("game_uuid")
-    .primaryKey()
-    .references(() => games.uuid, { onDelete: "cascade" }),
-  engine: text("engine").notNull(),
-  depth: integer("depth").notNull(),
-  analyzedAt: text("analyzed_at").notNull(),
-  accuracyWhite: real("accuracy_white"),
-  accuracyBlack: real("accuracy_black"),
-});
+export const devicePlayers = sqliteTable(
+  "device_players",
+  {
+    deviceId: text("device_id").notNull(),
+    player: text("player").notNull(),
+    seenAt: text("seen_at").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.deviceId, table.player] })],
+);
+
+export const gameReviews = sqliteTable(
+  "game_reviews",
+  {
+    deviceId: text("device_id").notNull().default("local"),
+    gameUuid: text("game_uuid")
+      .notNull()
+      .references(() => games.uuid, { onDelete: "cascade" }),
+    engine: text("engine").notNull(),
+    depth: integer("depth").notNull(),
+    analyzedAt: text("analyzed_at").notNull(),
+    accuracyWhite: real("accuracy_white"),
+    accuracyBlack: real("accuracy_black"),
+  },
+  (table) => [primaryKey({ columns: [table.deviceId, table.gameUuid] })],
+);
 
 export const moveReviews = sqliteTable(
   "move_reviews",
   {
+    deviceId: text("device_id").notNull().default("local"),
     gameUuid: text("game_uuid")
       .notNull()
       .references(() => games.uuid, { onDelete: "cascade" }),
@@ -68,7 +84,7 @@ export const moveReviews = sqliteTable(
     detail: text("detail", { mode: "json" }).notNull(),
   },
   (table) => [
-    primaryKey({ columns: [table.gameUuid, table.ply] }),
+    primaryKey({ columns: [table.deviceId, table.gameUuid, table.ply] }),
     index("move_reviews_classification_idx").on(table.classification),
     check("move_reviews_color_check", sql`${table.color} in ('w', 'b')`),
     check(

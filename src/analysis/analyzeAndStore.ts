@@ -8,18 +8,19 @@ import type { GameReview } from "./types.ts";
 export type AnalyzeDeps = {
   engine: Engine;
   reviews: ReviewStore;
+  deviceId: string;
   now: () => Date;
   depth: number;
 };
 
 export const analyzeAndStore = async (
-  { engine, reviews, now, depth }: AnalyzeDeps,
+  { engine, reviews, deviceId, now, depth }: AnalyzeDeps,
   game: Game,
   onProgress?: Progress,
 ): Promise<Result<GameReview, AnalyzeError>> => {
   const result = await analyzeGame(engine, game, onProgress, depth);
   if (!result.ok) return err(result.error);
-  await reviews.saveReview(game.uuid, result.value, {
+  await reviews.saveReview(deviceId, game.uuid, result.value, {
     engine: engine.name,
     depth,
     analyzedAt: now(),

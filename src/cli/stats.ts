@@ -1,3 +1,4 @@
+import { LOCAL_DEVICE } from "../db/device.ts";
 import { openStores } from "../db/openStores.ts";
 import { computeStats } from "../stats/computeStats.ts";
 import { formatStats } from "../stats/formatStats.ts";
@@ -15,7 +16,7 @@ export const runStats = async (args: string[]): Promise<number> => {
       console.error("error: no games stored yet, run `chess-review sync` first");
       return 1;
     }
-    const reviews = await loadReviews(games, stores.reviews);
+    const reviews = await loadReviews(games, stores.reviews, LOCAL_DEVICE);
     console.log(formatStats(computeStats({ username, games, reviews })));
     return 0;
   } finally {

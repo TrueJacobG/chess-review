@@ -200,8 +200,9 @@ describe("api", () => {
 });
 
 describe("players api", () => {
-  it("lists recently synced players", async () => {
+  it("lists the players this device synced", async () => {
     const { app } = await build();
+    await app.inject({ method: "POST", url: `${base}/sync` });
 
     const response = await app.inject({ method: "GET", url: "/api/players" });
 
