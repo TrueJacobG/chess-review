@@ -6,9 +6,10 @@ import { track } from "../analytics.ts";
 import { evaluatePosition } from "../api.ts";
 import { Progress } from "../components/Progress.tsx";
 import { ReviewView } from "../components/ReviewView.tsx";
-import { Button, Card, cx, Shell } from "../components/ui.tsx";
+import { Button, buttonClass, Card, cx, Shell } from "../components/ui.tsx";
 import { EXPLORE_DEPTH } from "../hostedApi.ts";
 import { type PasteError, pastedSummary, readPgn, reviewPasted } from "../paste.ts";
+import { pgnHref } from "../pgn.ts";
 import { describeError } from "../queries.ts";
 import { t } from "../strings.ts";
 
@@ -93,9 +94,19 @@ const Result = ({
   side: Color;
 }) => (
   <>
-    <h1 className="text-2xl font-semibold tracking-tight" data-testid="paste-title">
-      {t.pastedVersus(game.headers.White ?? t.white, game.headers.Black ?? t.black)}
-    </h1>
+    <header className="flex flex-wrap items-center justify-between gap-4">
+      <h1 className="text-2xl font-semibold tracking-tight" data-testid="paste-title">
+        {t.pastedVersus(game.headers.White ?? t.white, game.headers.Black ?? t.black)}
+      </h1>
+      <a
+        href={pgnHref(game.headers, review)}
+        download="game.pgn"
+        className={buttonClass()}
+        data-testid="pgn-download"
+      >
+        {t.downloadPgn}
+      </a>
+    </header>
     <ReviewView
       game={pastedSummary(game.headers, side, review.accuracy)}
       review={review}

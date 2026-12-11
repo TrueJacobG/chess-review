@@ -5,8 +5,9 @@ import type { Player, Site } from "../../shared/player.ts";
 import { PendingView } from "../components/PendingView.tsx";
 import { Progress } from "../components/Progress.tsx";
 import { ReviewView } from "../components/ReviewView.tsx";
-import { Button, Card, Chip, Shell } from "../components/ui.tsx";
+import { Button, buttonClass, Card, Chip, Shell } from "../components/ui.tsx";
 import { paths } from "../paths.ts";
+import { pgnHref, storedHeaders } from "../pgn.ts";
 import { describeError, isAnalyzing, useAnalyze, useGame } from "../queries.ts";
 import { t } from "../strings.ts";
 
@@ -105,7 +106,19 @@ const ReviewPageFor = ({ player, uuid }: { player: Player; uuid: string }) => {
                 </a>
               </div>
             </div>
-            <Deeper detail={detail} analyze={analyze} />
+            <div className="flex flex-wrap gap-2">
+              {detail.review && (
+                <a
+                  href={pgnHref(storedHeaders(player, game), detail.review)}
+                  download={`${game.uuid}.pgn`}
+                  className={buttonClass()}
+                  data-testid="pgn-download"
+                >
+                  {t.downloadPgn}
+                </a>
+              )}
+              <Deeper detail={detail} analyze={analyze} />
+            </div>
           </header>
           <Failure detail={detail} analyze={analyze} />
           {detail.review ? (
