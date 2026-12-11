@@ -26,6 +26,21 @@ describe("review page for an analyzed game", () => {
     expect(screen.getByTestId("move-3")).toHaveTextContent("Qh5?");
   });
 
+  it("offers the review as an annotated PGN", async () => {
+    serveGame();
+
+    renderApp(gameRoute);
+
+    const link = await screen.findByTestId("pgn-download");
+    const pgn = decodeURIComponent(link.getAttribute("href")?.split(",")[1] ?? "");
+    expect(link).toHaveAttribute("download", "game-1.pgn");
+    expect(pgn).toContain('[White "me"]');
+    expect(pgn).toContain('[Black "Rival"]');
+    expect(pgn).toContain('[Result "1-0"]');
+    expect(pgn).toContain("2. Qh5 $2 {[%eval -0.60]}");
+    expect(pgn).toContain("(2. Nf3 Nc6)");
+  });
+
   it("explains a mistake with the better move", async () => {
     serveGame();
     const user = userEvent.setup();

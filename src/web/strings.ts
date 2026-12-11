@@ -165,6 +165,7 @@ export const t = {
   puzzleWrong: "Not this one. Try again.",
   puzzleAnswer: "The engine's move is shown on the board.",
   showAnswer: "Show answer",
+  downloadPgn: "Download annotated PGN",
   nextPuzzle: "Next puzzle",
   puzzlesDone: "That was the last one. Analyze more games for new puzzles.",
   openGame: "Open the game",
