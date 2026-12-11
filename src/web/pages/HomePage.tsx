@@ -80,6 +80,7 @@ export const HomePage = () => {
         </h1>
         <p className="mt-2 text-muted">{t.homeIntro}</p>
         <form
+          role="search"
           className="mt-8 flex items-center gap-2 rounded-xl border border-line bg-surface p-1.5 shadow-sm focus-within:border-accent"
           onSubmit={submit}
         >
@@ -94,7 +95,7 @@ export const HomePage = () => {
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
-            className="h-10 flex-1 bg-transparent px-3 text-base outline-none placeholder:text-muted"
+            className="h-10 flex-1 bg-transparent px-3 text-base outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:appearance-none"
             // biome-ignore lint/a11y/noAutofocus: the search box is the whole page
             autoFocus
           />
