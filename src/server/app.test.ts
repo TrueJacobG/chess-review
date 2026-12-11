@@ -214,6 +214,34 @@ describe("api", () => {
     await app.close();
   });
 
+  it("walks the player's openings move by move", async () => {
+    const first = await app.inject({ url: `${base}/openings?color=w` });
+    const next = await app.inject({ url: `${base}/openings?color=w&moves=e4,e5` });
+
+    expect(first.json()).toEqual({
+      games: 2,
+      moves: [{ san: "e4", games: 2, wins: 2, draws: 0, losses: 0 }],
+    });
+    expect(next.json().moves.map((move: { san: string }) => move.san)).toEqual(["Qh5"]);
+  });
+
+  it.each([
+    ["a path that is not moves", "moves=e4,<script>"],
+    ["an unknown color", "color=x"],
+  ])("rejects %s", async (_case, query) => {
+    const response = await app.inject({ url: `${base}/openings?${query}` });
+
+    expect(response.statusCode).toBe(400);
+  });
+
+  it("accepts promotions and long castling in the path", async () => {
+    const response = await app.inject({
+      url: `${base}/openings?color=b&moves=exd8%3DQ%2B,O-O-O%23`,
+    });
+
+    expect(response.json()).toEqual({ games: 0, moves: [] });
+  });
+
   it("returns the sync summary", async () => {
     const response = await app.inject({ method: "POST", url: `${base}/sync` });
 

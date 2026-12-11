@@ -19,6 +19,18 @@ const tryMove = (board: Chess, uci: string) => {
 export const sideToMove = (fen: string | undefined): "w" | "b" | null =>
   fen?.split(" ")[1] === "b" ? "b" : fen ? "w" : null;
 
+export const fenAfterSan = (sanMoves: string[]): string => {
+  const board = new Chess();
+  for (const san of sanMoves) {
+    try {
+      board.move(san);
+    } catch {
+      break;
+    }
+  }
+  return board.fen();
+};
+
 export type LineStep = { san: string; uci: string; fenAfter: string };
 
 export const playLine = (fen: string, uciMoves: string[]): LineStep[] => {

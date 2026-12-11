@@ -1,3 +1,4 @@
+import type { Color } from "chess.js";
 import type { z } from "zod";
 import {
   batchSchema,
@@ -6,6 +7,8 @@ import {
   type GamesQuery,
   gameDetailSchema,
   gamesPageSchema,
+  type OpeningNode,
+  openingNodeSchema,
   type PositionEvalDto,
   type Puzzle,
   positionEvalSchema,
@@ -127,6 +130,16 @@ export const syncGames = (player: Player, force: boolean): Promise<SyncSummaryDt
 
 export const fetchStats = (player: Player): Promise<Stats> =>
   request(`${playerPath(player)}/stats`, statsSchema);
+
+export const fetchOpenings = (
+  player: Player,
+  color: Color,
+  moves: string[],
+): Promise<OpeningNode> =>
+  request(
+    `${playerPath(player)}/openings?color=${color}&moves=${encodeURIComponent(moves.join(","))}`,
+    openingNodeSchema,
+  );
 
 export const fetchPuzzles = (player: Player): Promise<Puzzle[]> =>
   request(`${playerPath(player)}/puzzles`, puzzlesSchema).then(({ puzzles }) => puzzles);

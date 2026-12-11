@@ -44,6 +44,7 @@ export const pageOf = (pathname: string): UsageEvent["page"] => {
   if (!pathname.startsWith("/p/")) return "home";
   if (pathname.includes("/games/")) return "review";
   if (pathname.endsWith("/stats")) return "stats";
+  if (pathname.endsWith("/openings")) return "openings";
   return pathname.endsWith("/puzzles") ? "puzzles" : "player";
 };
 
