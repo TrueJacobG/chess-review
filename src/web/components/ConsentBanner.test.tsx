@@ -1,8 +1,8 @@
 import { screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
-import { afterEach, describe, expect, it } from "vitest";
-import { pageOf } from "../analytics.ts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { pageOf, resetConsent } from "../analytics.ts";
 import { setMode } from "../mode.ts";
 import { renderApp } from "../testing/render.tsx";
 import { server } from "../testing/server.ts";
@@ -20,6 +20,7 @@ const collect = () => {
 };
 
 afterEach(() => {
+  vi.restoreAllMocks();
   setMode("local");
   window.localStorage.clear();
 });
@@ -102,6 +103,23 @@ describe("usage analytics", () => {
 
     expect(await screen.findByRole("alert")).toBeVisible();
     expect(sent).toEqual([{ name: "page_view", page: "paste" }]);
+  });
+
+  it("hides the banner after an answer even when storage is blocked", async () => {
+    setMode("hosted");
+    resetConsent();
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(await screen.findByTestId("consent-decline"));
+
+    expect(screen.queryByTestId("consent-banner")).not.toBeInTheDocument();
   });
 });
 

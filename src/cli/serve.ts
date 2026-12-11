@@ -54,11 +54,10 @@ export const runServe = async (args: string[]): Promise<number> => {
       : {}),
   });
 
-  const pruneDaily =
-    mode === "hosted"
-      ? setInterval(() => void pruneEvents(stores.events, now()), DAY_MS)
-      : undefined;
-  if (mode === "hosted") await pruneEvents(stores.events, now());
+  const prune = () =>
+    pruneEvents(stores.events, now()).catch((error: unknown) => app.log.error(error));
+  if (mode === "hosted") await prune();
+  const pruneDaily = mode === "hosted" ? setInterval(prune, DAY_MS) : undefined;
 
   const stop = async () => {
     clearInterval(pruneDaily);

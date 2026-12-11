@@ -5,12 +5,14 @@ type Consent = "granted" | "denied";
 
 const KEY = "chess_review_analytics";
 
+let fallback: Consent | null = null;
+
 export const readConsent = (): Consent | null => {
   try {
     const value = window.localStorage.getItem(KEY);
     return value === "granted" || value === "denied" ? value : null;
   } catch {
-    return null;
+    return fallback;
   }
 };
 
@@ -21,7 +23,8 @@ export const subscribeConsent = (listener: () => void) => {
   return () => listeners.delete(listener);
 };
 
-const store = (write: (storage: Storage) => void) => {
+const store = (consent: Consent | null, write: (storage: Storage) => void) => {
+  fallback = consent;
   try {
     write(window.localStorage);
   } catch {
@@ -32,9 +35,9 @@ const store = (write: (storage: Storage) => void) => {
 };
 
 export const saveConsent = (consent: Consent) =>
-  store((storage) => storage.setItem(KEY, consent));
+  store(consent, (storage) => storage.setItem(KEY, consent));
 
-export const resetConsent = () => store((storage) => storage.removeItem(KEY));
+export const resetConsent = () => store(null, (storage) => storage.removeItem(KEY));
 
 export const pageOf = (pathname: string): UsageEvent["page"] => {
   if (pathname === "/paste") return "paste";
