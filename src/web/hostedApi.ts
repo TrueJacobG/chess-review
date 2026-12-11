@@ -25,7 +25,7 @@ export type HttpApi = {
 
 type Job = { uuid: string; player: Player; fens: string[] };
 
-const EXPLORE_DEPTH = 14;
+export const EXPLORE_DEPTH = 14;
 const PV_MAX = 64;
 
 export const fensOf = (line: LineMove[]): string[] => {
