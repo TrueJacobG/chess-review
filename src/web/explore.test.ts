@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   currentFen,
-  engineMove,
-  playerMove,
+  outcomeOf,
+  playMove,
   resetExplore,
   startExplore,
-  turnOf,
   undoExplore,
 } from "./explore.ts";
 import { START_FEN } from "./testing/fixtures.ts";
@@ -16,54 +15,39 @@ const opened = () => {
   return explore;
 };
 
+const sans = (explore: ReturnType<typeof startExplore>) =>
+  explore?.moves.map((move) => move.san);
+
 describe("explore", () => {
-  it("starts with the player's move and gives the engine the next turn", () => {
+  it("starts with the first move and hands the turn to the other side", () => {
     const explore = opened();
 
-    expect(explore.you).toBe("w");
-    expect(explore.moves.map((move) => move.san)).toEqual(["e4"]);
-    expect(turnOf(explore)).toEqual({ kind: "engine" });
+    expect(sans(explore)).toEqual(["e4"]);
     expect(currentFen(explore)).toContain(" b ");
+    expect(outcomeOf(explore)).toBeNull();
   });
 
   it("refuses an illegal starting move", () => {
     expect(startExplore(START_FEN, "e2e5")).toBeNull();
   });
 
-  it("plays the engine's reply, then lets the player move again", () => {
-    const replied = engineMove(opened(), "e7e5");
-    const next = replied && playerMove(replied, "g1f3");
+  it("lets the user play both sides", () => {
+    const replied = playMove(opened(), "e7e5");
+    const next = replied && playMove(replied, "g1f3");
 
-    expect(replied && turnOf(replied)).toEqual({ kind: "you" });
-    expect(next?.moves.map((move) => [move.san, move.by])).toEqual([
-      ["e4", "you"],
-      ["e5", "engine"],
-      ["Nf3", "you"],
-    ]);
+    expect(sans(next)).toEqual(["e4", "e5", "Nf3"]);
   });
 
-  it("ignores moves out of turn", () => {
-    expect(playerMove(opened(), "d2d4")).toBeNull();
-    const replied = engineMove(opened(), "e7e5");
-    expect(replied && engineMove(replied, "d7d5")).toBeNull();
+  it("refuses a move by the side not to move", () => {
+    expect(playMove(opened(), "d2d4")).toBeNull();
   });
 
-  it("undoes the player's move together with the engine's reply", () => {
-    const replied = engineMove(opened(), "e7e5");
-    const next = replied && playerMove(replied, "g1f3");
-    const answered = next && engineMove(next, "b8c6");
+  it("undoes one ply at a time", () => {
+    const replied = playMove(opened(), "e7e5");
+    const undone = replied && undoExplore(replied);
 
-    const undone = answered && undoExplore(answered);
-
-    expect(undone?.moves.map((move) => move.san)).toEqual(["e4", "e5"]);
-    expect(undone && turnOf(undone)).toEqual({ kind: "you" });
-  });
-
-  it("undoes a move the engine has not answered yet", () => {
-    const replied = engineMove(opened(), "e7e5");
-    const next = replied && playerMove(replied, "g1f3");
-
-    expect(next && undoExplore(next).moves.map((move) => move.san)).toEqual(["e4", "e5"]);
+    expect(sans(undone)).toEqual(["e4"]);
+    expect(undone && currentFen(undone)).toContain(" b ");
   });
 
   it("undoes back to the starting position", () => {
@@ -71,11 +55,10 @@ describe("explore", () => {
 
     expect(undone.moves).toEqual([]);
     expect(currentFen(undone)).toBe(START_FEN);
-    expect(turnOf(undone)).toEqual({ kind: "you" });
   });
 
   it("resets to where exploring started", () => {
-    const replied = engineMove(opened(), "e7e5");
+    const replied = playMove(opened(), "e7e5");
 
     expect(replied && resetExplore(replied).moves).toEqual([]);
   });
@@ -91,12 +74,12 @@ describe("explore", () => {
 
     const explore = startExplore(foolsMate, "d8h4");
 
-    expect(explore && turnOf(explore)).toEqual({ kind: "over", result: "checkmate" });
+    expect(explore && outcomeOf(explore)).toBe("checkmate");
   });
 
   it("reports stalemate", () => {
     const explore = startExplore("k7/8/1Q6/8/8/8/8/7K w - - 0 1", "b6c7");
 
-    expect(explore && turnOf(explore)).toEqual({ kind: "over", result: "draw" });
+    expect(explore && outcomeOf(explore)).toBe("draw");
   });
 });

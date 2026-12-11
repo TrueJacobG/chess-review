@@ -1,12 +1,15 @@
-import type { Explore, Turn } from "../explore.ts";
+import type { Explore, Outcome } from "../explore.ts";
 import { describeError } from "../queries.ts";
 import { t } from "../strings.ts";
-import { Button, Card, cx } from "./ui.tsx";
+import { Button, Card } from "./ui.tsx";
 
 type Props = {
   explore: Explore;
-  turn: Turn;
+  toMove: "w" | "b";
+  outcome: Outcome | null;
   failure: unknown;
+  thinking: boolean;
+  onEngineMove: (() => void) | null;
   onUndo: () => void;
   onReset: () => void;
   onRetry: () => void;
@@ -14,10 +17,11 @@ type Props = {
 };
 
 const Status = ({
-  turn,
+  toMove,
+  outcome,
   failure,
   onRetry,
-}: Pick<Props, "turn" | "failure" | "onRetry">) => {
+}: Pick<Props, "toMove" | "outcome" | "failure" | "onRetry">) => {
   if (failure !== null) {
     return (
       <div className="flex items-center gap-2 text-sm text-loss" role="alert">
@@ -28,11 +32,8 @@ const Status = ({
       </div>
     );
   }
-  const text = {
-    you: t.yourMove,
-    engine: t.engineThinking,
-    over: turn.kind === "over" && turn.result === "checkmate" ? t.checkmate : t.drawn,
-  }[turn.kind];
+  const outcomeText = { checkmate: t.checkmate, draw: t.drawn };
+  const text = outcome ? outcomeText[outcome] : t.toMove[toMove];
   return (
     <p className="text-sm text-muted" data-testid="explore-status">
       {text}
@@ -42,8 +43,11 @@ const Status = ({
 
 export const ExplorePanel = ({
   explore,
-  turn,
+  toMove,
+  outcome,
   failure,
+  thinking,
+  onEngineMove,
   onUndo,
   onReset,
   onRetry,
@@ -61,17 +65,21 @@ export const ExplorePanel = ({
         <span
           key={move.fenAfter}
           data-testid={`explore-move-${index + 1}`}
-          className={cx(
-            "rounded-md px-2 py-1 text-sm font-medium",
-            move.by === "you" ? "bg-accent-soft text-accent" : "bg-subtle",
-          )}
+          className="rounded-md bg-subtle px-2 py-1 text-sm font-medium"
         >
           {move.san}
         </span>
       ))}
     </div>
-    <Status turn={turn} failure={failure} onRetry={onRetry} />
-    <div className="flex gap-2">
+    <Status toMove={toMove} outcome={outcome} failure={failure} onRetry={onRetry} />
+    <div className="flex flex-wrap gap-2">
+      <Button
+        data-testid="explore-engine-move"
+        disabled={onEngineMove === null}
+        onClick={onEngineMove ?? undefined}
+      >
+        {thinking ? t.engineThinking : t.playEngineMove}
+      </Button>
       <Button
         data-testid="explore-undo"
         disabled={explore.moves.length === 0}
