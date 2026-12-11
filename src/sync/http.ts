@@ -36,7 +36,10 @@ export const createHttp =
         signal: controller.signal,
       });
       const failure = statusError(response.status);
-      if (failure) return err(failure);
+      if (failure) {
+        await response.body?.cancel();
+        return err(failure);
+      }
       return ok(response.body ? await readAll(response.body, stillAlive) : "");
     } catch {
       return err("network");

@@ -35,14 +35,20 @@ describe("http", () => {
 
   it("keeps reading a slow body as long as data keeps coming", async () => {
     const get = createHttp({
-      fetch: async () => new Response(streamOf(["a", "b", "c", "d"], 20)),
+      fetch: async () =>
+        new Response(
+          streamOf(
+            Array.from({ length: 30 }, () => "a"),
+            5,
+          ),
+        ),
       userAgent,
-      idleMs: 50,
+      idleMs: 80,
     });
 
     expect(await get("https://example.test", "text/plain")).toEqual({
       ok: true,
-      value: "abcd",
+      value: "a".repeat(30),
     });
   });
 
