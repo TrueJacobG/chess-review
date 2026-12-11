@@ -1,69 +1,53 @@
 import { z } from "zod";
 import { err, ok, type Result } from "../result.ts";
-import { type Archive, parseArchive } from "./parseArchive.ts";
+import { createHttp } from "../sync/http.ts";
+import type { ClientError, FetchLike, GameSource } from "../sync/source.ts";
+import { parseArchive } from "./parseArchive.ts";
 
-export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
-
-export type ClientError =
-  | "not-found"
-  | "rate-limited"
-  | "http-error"
-  | "network"
-  | "invalid-response";
-
-export type ChessComClient = {
-  listArchives(username: string): Promise<Result<string[], ClientError>>;
-  getArchive(url: string): Promise<Result<Archive, ClientError>>;
-};
-
-type ClientOptions = {
-  fetch: FetchLike;
-  userAgent: string;
-  timeoutMs?: number;
-};
+type ClientOptions = { fetch: FetchLike; userAgent: string };
 
 const API = "https://api.chess.com/pub/player/";
+const ARCHIVE_MONTH = /\/games\/(\d{4})\/(\d{2})$/;
 const archiveList = z.object({ archives: z.array(z.string()) });
 
-export const createChessComClient = ({
-  fetch,
-  userAgent,
-  timeoutMs = 30_000,
-}: ClientOptions): ChessComClient => {
-  const getJson = async (url: string): Promise<Result<unknown, ClientError>> => {
-    let response: Response;
-    try {
-      response = await fetch(url, {
-        headers: { "User-Agent": userAgent, Accept: "application/json" },
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-    } catch {
-      return err("network");
-    }
-    if (response.status === 404) return err("not-found");
-    if (response.status === 429) return err("rate-limited");
-    if (!response.ok) return err("http-error");
-    try {
-      return ok(await response.json());
-    } catch {
-      return err("invalid-response");
-    }
+const parseJson = (text: string): Result<unknown, ClientError> => {
+  try {
+    return ok(JSON.parse(text));
+  } catch {
+    return err("invalid-response");
+  }
+};
+
+const monthOf = (url: string) => {
+  const match = ARCHIVE_MONTH.exec(url);
+  return match ? `${match[1]}-${match[2]}` : null;
+};
+
+const playerUrl = (username: string) =>
+  `${API}${encodeURIComponent(username.toLowerCase())}`;
+
+export const createChessComClient = (options: ClientOptions): GameSource => {
+  const http = createHttp(options);
+  const getJson = async (url: string) => {
+    const body = await http(url, "application/json");
+    return body.ok ? parseJson(body.value) : body;
   };
 
   return {
-    listArchives: async (username) => {
-      const body = await getJson(
-        `${API}${encodeURIComponent(username.toLowerCase())}/games/archives`,
-      );
+    listMonths: async (username) => {
+      const body = await getJson(`${playerUrl(username)}/games/archives`);
       if (!body.ok) return body;
       const parsed = archiveList.safeParse(body.value);
-      return parsed.success ? ok(parsed.data.archives) : err("invalid-response");
+      if (!parsed.success) return err("invalid-response");
+      return ok(parsed.data.archives.map(monthOf).filter((month) => month !== null));
     },
-    getArchive: async (url) => {
-      if (!url.startsWith(API)) return err("invalid-response");
-      const body = await getJson(url);
+    getMonth: async (username, month) => {
+      const body = await getJson(
+        `${playerUrl(username)}/games/${month.replace("-", "/")}`,
+      );
       if (!body.ok) return body;
-      return parseArchive(body.value);
+      const archive = parseArchive(body.value);
+      return archive.ok ? ok({ ...archive.value, complete: true }) : archive;
     },
   };
 };

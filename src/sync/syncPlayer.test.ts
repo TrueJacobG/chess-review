@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createGameStore, type GameStore } from "../db/gameStore.ts";
 import { openDb } from "../db/open.ts";
+import type { Player } from "../shared/player.ts";
 import { fakeClient, game } from "../testing/fixtures.ts";
 import { syncPlayer } from "./syncPlayer.ts";
 
 const user = "player";
+const player: Player = { site: "chesscom", username: user };
 const at = (iso: string) => () => new Date(iso);
 
 const games = {
@@ -24,8 +26,8 @@ describe("syncPlayer", () => {
     const { client, calls } = fakeClient(games);
 
     const result = await syncPlayer(
-      { client, store, now: at("2024-03-15T10:00:00.000Z") },
-      user,
+      { source: client, store, now: at("2024-03-15T10:00:00.000Z") },
+      player,
     );
 
     expect(calls).toEqual([`list:${user}`, "get:2024-01", "get:2024-02", "get:2024-03"]);
@@ -40,14 +42,14 @@ describe("syncPlayer", () => {
 
   it("skips months that were fetched after they were complete", async () => {
     await syncPlayer(
-      { client: fakeClient(games).client, store, now: at("2024-03-15T10:00:00.000Z") },
-      user,
+      { source: fakeClient(games).client, store, now: at("2024-03-15T10:00:00.000Z") },
+      player,
     );
     const { client, calls } = fakeClient(games);
 
     const result = await syncPlayer(
-      { client, store, now: at("2024-03-16T10:00:00.000Z") },
-      user,
+      { source: client, store, now: at("2024-03-16T10:00:00.000Z") },
+      player,
     );
 
     expect(calls).toEqual([`list:${user}`, "get:2024-03"]);
@@ -56,20 +58,23 @@ describe("syncPlayer", () => {
 
   it("refetches a month that was synced inside the late-game grace window", async () => {
     await syncPlayer(
-      { client: fakeClient(games).client, store, now: at("2024-03-01T12:00:00.000Z") },
-      user,
+      { source: fakeClient(games).client, store, now: at("2024-03-01T12:00:00.000Z") },
+      player,
     );
     const { client, calls } = fakeClient(games);
 
-    await syncPlayer({ client, store, now: at("2024-03-15T10:00:00.000Z") }, user);
+    await syncPlayer(
+      { source: client, store, now: at("2024-03-15T10:00:00.000Z") },
+      player,
+    );
 
     expect(calls).toEqual([`list:${user}`, "get:2024-02", "get:2024-03"]);
   });
 
   it("fetches only months that appeared since the last sync", async () => {
     await syncPlayer(
-      { client: fakeClient(games).client, store, now: at("2024-03-15T10:00:00.000Z") },
-      user,
+      { source: fakeClient(games).client, store, now: at("2024-03-15T10:00:00.000Z") },
+      player,
     );
     const withApril = {
       ...games,
@@ -77,15 +82,18 @@ describe("syncPlayer", () => {
     };
     const { client, calls } = fakeClient(withApril);
 
-    await syncPlayer({ client, store, now: at("2024-04-20T10:00:00.000Z") }, user);
+    await syncPlayer(
+      { source: client, store, now: at("2024-04-20T10:00:00.000Z") },
+      player,
+    );
 
     expect(calls).toEqual([`list:${user}`, "get:2024-03", "get:2024-04"]);
   });
 
   it("does not duplicate games and picks up accuracies that appear later", async () => {
     await syncPlayer(
-      { client: fakeClient(games).client, store, now: at("2024-03-15T10:00:00.000Z") },
-      user,
+      { source: fakeClient(games).client, store, now: at("2024-03-15T10:00:00.000Z") },
+      player,
     );
     const reviewed = {
       ...games,
@@ -99,8 +107,8 @@ describe("syncPlayer", () => {
     };
 
     await syncPlayer(
-      { client: fakeClient(reviewed).client, store, now: at("2024-03-16T10:00:00.000Z") },
-      user,
+      { source: fakeClient(reviewed).client, store, now: at("2024-03-16T10:00:00.000Z") },
+      player,
     );
 
     const stored = await store.listGames({ site: "chesscom", username: user });
@@ -115,8 +123,8 @@ describe("syncPlayer", () => {
     const { client } = fakeClient(games, { skipped: { "2024-01": 2, "2024-03": 1 } });
 
     const result = await syncPlayer(
-      { client, store, now: at("2024-03-15T10:00:00.000Z") },
-      user,
+      { source: client, store, now: at("2024-03-15T10:00:00.000Z") },
+      player,
     );
 
     expect(result.ok && result.value.gamesSkipped).toBe(3);
@@ -126,8 +134,8 @@ describe("syncPlayer", () => {
     const limited = fakeClient(games, { failOn: { "2024-02": "rate-limited" } });
 
     const first = await syncPlayer(
-      { client: limited.client, store, now: at("2024-03-15T10:00:00.000Z") },
-      user,
+      { source: limited.client, store, now: at("2024-03-15T10:00:00.000Z") },
+      player,
     );
 
     expect(first).toEqual({ ok: false, error: "rate-limited" });
@@ -138,8 +146,8 @@ describe("syncPlayer", () => {
 
     const resumed = fakeClient(games);
     await syncPlayer(
-      { client: resumed.client, store, now: at("2024-03-16T10:00:00.000Z") },
-      user,
+      { source: resumed.client, store, now: at("2024-03-16T10:00:00.000Z") },
+      player,
     );
 
     expect(resumed.calls).toEqual([`list:${user}`, "get:2024-02", "get:2024-03"]);
@@ -151,12 +159,12 @@ describe("syncPlayer", () => {
 
     await syncPlayer(
       {
-        client,
+        source: client,
         store,
         now: at("2024-03-15T10:00:00.000Z"),
         onProgress: (event) => progress.push(event),
       },
-      user,
+      player,
     );
 
     expect(progress).toEqual([
@@ -170,20 +178,42 @@ describe("syncPlayer", () => {
     const { client } = fakeClient({}, { unknownPlayer: true });
 
     const result = await syncPlayer(
-      { client, store, now: at("2024-03-15T10:00:00.000Z") },
-      user,
+      { source: client, store, now: at("2024-03-15T10:00:00.000Z") },
+      player,
     );
 
     expect(result).toEqual({ ok: false, error: "not-found" });
     expect((await store.syncedMonths({ site: "chesscom", username: user })).size).toBe(0);
   });
 
-  it("stores under the lowercased username", async () => {
+  it("stores months under the player's site", async () => {
+    const lichess: Player = { site: "lichess", username: user };
+
+    await syncPlayer(
+      { source: fakeClient(games).client, store, now: at("2024-03-15T10:00:00.000Z") },
+      lichess,
+    );
+
+    expect((await store.syncedMonths(lichess)).size).toBe(3);
+    expect((await store.syncedMonths(player)).size).toBe(0);
+  });
+
+  it("fetches a month again while it still has unfinished games", async () => {
+    await syncPlayer(
+      {
+        source: fakeClient(games, { ongoing: ["2024-01"] }).client,
+        store,
+        now: at("2024-03-15T10:00:00.000Z"),
+      },
+      player,
+    );
     const { client, calls } = fakeClient(games);
 
-    await syncPlayer({ client, store, now: at("2024-03-15T10:00:00.000Z") }, "Player");
+    await syncPlayer(
+      { source: client, store, now: at("2024-03-16T10:00:00.000Z") },
+      player,
+    );
 
-    expect(calls[0]).toBe(`list:${user}`);
-    expect((await store.syncedMonths({ site: "chesscom", username: user })).size).toBe(3);
+    expect(calls).toEqual([`list:${user}`, "get:2024-01", "get:2024-03"]);
   });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import type { FetchLike } from "../sync/source.ts";
 import { rawGame } from "../testing/fixtures.ts";
-import { createChessComClient, type FetchLike } from "./client.ts";
+import { createChessComClient } from "./client.ts";
 
 const userAgent = "chess-review (tester)";
 
@@ -14,28 +15,32 @@ const stubFetch = (respond: (url: string) => Response | Promise<Response>) => {
 };
 
 describe("chess.com client", () => {
-  it("lists archives for a lowercased username with a User-Agent", async () => {
-    const archives = ["https://api.chess.com/pub/player/abc/games/2024/01"];
+  it("lists archive months for a lowercased username with a User-Agent", async () => {
+    const archives = [
+      "https://api.chess.com/pub/player/abc/games/2024/01",
+      "https://api.chess.com/pub/player/abc/games/2024/02",
+    ];
     const { fetchLike, requests } = stubFetch(() => Response.json({ archives }));
     const client = createChessComClient({ fetch: fetchLike, userAgent });
 
-    const result = await client.listArchives("ABC");
+    const result = await client.listMonths("ABC");
 
-    expect(result).toEqual({ ok: true, value: archives });
+    expect(result).toEqual({ ok: true, value: ["2024-01", "2024-02"] });
     expect(requests).toHaveLength(1);
     expect(requests[0]?.url).toBe("https://api.chess.com/pub/player/abc/games/archives");
     expect(requests[0]?.headers.get("user-agent")).toBe(userAgent);
   });
 
-  it("fetches and parses a monthly archive", async () => {
-    const { fetchLike } = stubFetch(() =>
+  it("fetches and parses a monthly archive by its month", async () => {
+    const { fetchLike, requests } = stubFetch(() =>
       Response.json({ games: [rawGame(), rawGame({ rules: "chess960" })] }),
     );
     const client = createChessComClient({ fetch: fetchLike, userAgent });
 
-    const result = await client.getArchive(
-      "https://api.chess.com/pub/player/abc/games/2024/01",
-    );
+    const result = await client.getMonth("ABC", "2024-01");
+
+    expect(requests[0]?.url).toBe("https://api.chess.com/pub/player/abc/games/2024/01");
+    expect(result.ok && result.value.complete).toBe(true);
 
     expect(result.ok && result.value.games).toHaveLength(1);
     expect(result.ok && result.value.skipped).toBe(1);
@@ -50,20 +55,10 @@ describe("chess.com client", () => {
     const { fetchLike, requests } = stubFetch(() => new Response(null, { status }));
     const client = createChessComClient({ fetch: fetchLike, userAgent });
 
-    const result = await client.listArchives("abc");
+    const result = await client.listMonths("abc");
 
     expect(result).toEqual({ ok: false, error });
     expect(requests).toHaveLength(1);
-  });
-
-  it("refuses to fetch an archive URL outside the chess.com API", async () => {
-    const { fetchLike, requests } = stubFetch(() => Response.json({ games: [] }));
-    const client = createChessComClient({ fetch: fetchLike, userAgent });
-
-    const result = await client.getArchive("https://evil.example/games/2024/01");
-
-    expect(result).toEqual({ ok: false, error: "invalid-response" });
-    expect(requests).toHaveLength(0);
   });
 
   it("maps a thrown fetch to a network error", async () => {
@@ -72,7 +67,7 @@ describe("chess.com client", () => {
     };
     const client = createChessComClient({ fetch: fetchLike, userAgent });
 
-    expect(await client.listArchives("abc")).toEqual({
+    expect(await client.listMonths("abc")).toEqual({
       ok: false,
       error: "network",
     });
@@ -85,7 +80,7 @@ describe("chess.com client", () => {
     const { fetchLike } = stubFetch(respond);
     const client = createChessComClient({ fetch: fetchLike, userAgent });
 
-    expect(await client.listArchives("abc")).toEqual({
+    expect(await client.listMonths("abc")).toEqual({
       ok: false,
       error: "invalid-response",
     });
