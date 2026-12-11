@@ -5,7 +5,7 @@ import { createReviewStore } from "../db/reviewStore.ts";
 import { createEngineProvider } from "../engine/engineProvider.ts";
 import type { Engine, EngineError } from "../engine/types.ts";
 import { err, ok } from "../result.ts";
-import { game } from "../testing/fixtures.ts";
+import { game, moveOf } from "../testing/fixtures.ts";
 import { createApp } from "./app.ts";
 
 const pgn = '[Event "x"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0';
@@ -33,9 +33,10 @@ const build = async (options: { engine?: EngineError; syncError?: "not-found" } 
   const engine = createEngineProvider(async () =>
     options.engine ? err(options.engine) : ok(steadyEngine),
   );
+  const reviews = createReviewStore(db);
   const app = createApp({
     games,
-    reviews: createReviewStore(db),
+    reviews,
     engine,
     depth: 18,
     now,
@@ -46,7 +47,7 @@ const build = async (options: { engine?: EngineError; syncError?: "not-found" } 
         : ok({ monthsFetched: 2, gamesStored: 5, gamesSkipped: 1 });
     },
   });
-  return { app: Object.assign(app, { synced }) };
+  return { app: Object.assign(app, { synced }), reviews };
 };
 
 type TestApp = Awaited<ReturnType<typeof build>>["app"];
@@ -186,6 +187,31 @@ describe("api", () => {
     expect(response.statusCode).toBe(200);
     expect(response.json().totals).toMatchObject({ games: 2, analyzed: 1 });
     expect(response.json().phases).toHaveLength(3);
+  });
+
+  it("serves the player's mistakes as puzzles", async () => {
+    const { app, reviews } = await build();
+    const blunder = moveOf({
+      ply: 3,
+      san: "Qh5",
+      uci: "d1h5",
+      bestUci: "g1f3",
+      classification: "blunder",
+    });
+    await reviews.saveReview(
+      "local",
+      game().uuid,
+      { moves: [moveOf(), blunder], accuracy: { white: 70, black: 90 } },
+      { engine: "Fake 1", depth: 18, analyzedAt: now() },
+    );
+
+    const response = await app.inject({ method: "GET", url: `${base}/puzzles` });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json().puzzles).toEqual([
+      expect.objectContaining({ gameUuid: game().uuid, ply: 3, bestUci: "g1f3" }),
+    ]);
+    await app.close();
   });
 
   it("returns the sync summary", async () => {

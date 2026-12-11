@@ -14,6 +14,7 @@ import {
   evaluatePosition,
   fetchGame,
   fetchGames,
+  fetchPuzzles,
   fetchRecentPlayers,
   fetchStats,
   type GamesFilter,
@@ -114,6 +115,13 @@ export const useAnalyzeLatest = (player: Player) => {
     onSuccess: () => client.invalidateQueries({ queryKey: gamesKey(player) }),
   });
 };
+
+export const usePuzzles = (player: Player) =>
+  useQuery({
+    queryKey: ["puzzles", player],
+    queryFn: () => fetchPuzzles(player),
+    staleTime: STALE_MS,
+  });
 
 export const useStats = (player: Player) =>
   useQuery({

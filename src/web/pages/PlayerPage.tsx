@@ -225,6 +225,13 @@ const Actions = ({ player }: { player: Player }) => {
         <Link to={paths.stats(player)} data-testid="stats-link" className={buttonClass()}>
           {t.statsLink}
         </Link>
+        <Link
+          to={paths.puzzles(player)}
+          data-testid="puzzles-link"
+          className={buttonClass()}
+        >
+          {t.puzzlesLink}
+        </Link>
         <Button data-testid="refresh" disabled={syncing} onClick={() => refresh.mutate()}>
           {t.refresh}
         </Button>
