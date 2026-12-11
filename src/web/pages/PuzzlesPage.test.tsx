@@ -12,10 +12,8 @@ const puzzle = (overrides: Partial<Puzzle> = {}): Puzzle => ({
   fen: "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 2 3",
   playedSan: "Qe2",
   bestUci: "f3f7",
-  line: ["f3f7"],
   classification: "blunder",
   opponent: "Rival",
-  playedAt: "2024-01-05T10:00:00.000Z",
   ...overrides,
 });
 
@@ -59,6 +57,9 @@ describe("puzzles page", () => {
     );
     expect(screen.queryByTestId("puzzle-feedback")).not.toBeInTheDocument();
     expect(screen.queryByTestId("next-puzzle")).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId("show-answer"));
+    expect(screen.getByTestId("puzzles-done")).toBeVisible();
   });
 
   it("explains where puzzles come from when there are none", async () => {

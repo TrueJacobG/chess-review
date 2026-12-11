@@ -148,14 +148,12 @@ export const reviewUploadSchema = z.object({
 
 export const puzzleSchema = z.object({
   gameUuid: z.string(),
-  ply: z.number(),
+  ply: z.number().int().positive(),
   fen: z.string(),
   playedSan: z.string(),
   bestUci: z.string(),
-  line: z.array(z.string()),
   classification: z.enum(["mistake", "blunder"]),
   opponent: z.string(),
-  playedAt: z.string(),
 });
 
 export const puzzlesSchema = z.object({ puzzles: z.array(puzzleSchema) });

@@ -18,10 +18,8 @@ const toPuzzle = (game: Game, opponent: string, move: Solvable): Puzzle => ({
   fen: move.fenBefore,
   playedSan: move.san,
   bestUci: move.bestUci,
-  line: move.bestPv.length > 0 ? move.bestPv : [move.bestUci],
   classification: move.classification,
   opponent,
-  playedAt: game.playedAt,
 });
 
 const puzzlesOf = (game: Game, review: GameReview, username: string): Puzzle[] => {

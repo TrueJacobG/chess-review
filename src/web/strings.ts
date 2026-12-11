@@ -151,6 +151,7 @@ export const t = {
   puzzleAnswer: "The engine's move is shown on the board.",
   showAnswer: "Show answer",
   nextPuzzle: "Next puzzle",
+  puzzlesDone: "That was the last one. Analyze more games for new puzzles.",
   openGame: "Open the game",
   statsTitle: (username: string) => `Stats for ${username}`,
   totalsLine: (games: number, analyzed: number) =>

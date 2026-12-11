@@ -2,42 +2,33 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 import type { Puzzle } from "../../shared/api.ts";
 import type { Player, Site } from "../../shared/player.ts";
-import { type Arrow, BoardPanel } from "../components/BoardPanel.tsx";
+import { sideToMove } from "../chess.ts";
+import { ARROW, arrowOf, BoardPanel } from "../components/BoardPanel.tsx";
 import { Button, buttonClass, Card, Chip, Shell } from "../components/ui.tsx";
 import { paths } from "../paths.ts";
+import { judgeMove } from "../puzzle.ts";
 import { usePuzzles } from "../queries.ts";
 import { t } from "../strings.ts";
 
 type Attempt = "solving" | "wrong" | "solved" | "shown";
 
-const BEST_ARROW = "rgba(22, 163, 74, 0.85)";
-
-const sideOf = (fen: string) => (fen.split(" ")[1] === "b" ? "b" : "w");
-
-const arrowOf = (uci: string): Arrow => ({
-  startSquare: uci.slice(0, 2),
-  endSquare: uci.slice(2, 4),
-  color: BEST_ARROW,
-});
-
-const isBest = (puzzle: Puzzle, uci: string) =>
-  uci.slice(0, 4) === puzzle.bestUci.slice(0, 4);
-
-const FEEDBACK: Record<Attempt, string | null> = {
-  solving: null,
+const FEEDBACK: Partial<Record<Attempt, string>> = {
   wrong: t.puzzleWrong,
   solved: t.puzzleSolved,
   shown: t.puzzleAnswer,
 };
 
-type BoardProps = { player: Player; puzzle: Puzzle; last: boolean; onNext: () => void };
+const idOf = (puzzle: Puzzle) => `${puzzle.gameUuid}-${puzzle.ply}`;
 
-const PuzzleBoard = ({ player, puzzle, last, onNext }: BoardProps) => {
+type BoardProps = { player: Player; puzzle: Puzzle; onNext: (() => void) | null };
+
+const PuzzleBoard = ({ player, puzzle, onNext }: BoardProps) => {
   const [attempt, setAttempt] = useState<Attempt>("solving");
-  const side = sideOf(puzzle.fen);
+  const side = sideToMove(puzzle.fen) ?? "w";
   const done = attempt === "solved" || attempt === "shown";
   const play = (uci: string) => {
-    setAttempt(isBest(puzzle, uci) ? "solved" : "wrong");
+    const verdict = judgeMove(puzzle.fen, uci, puzzle.bestUci);
+    if (verdict !== "illegal") setAttempt(verdict === "best" ? "solved" : "wrong");
     return false;
   };
 
@@ -45,7 +36,7 @@ const PuzzleBoard = ({ player, puzzle, last, onNext }: BoardProps) => {
     <div className="flex flex-col gap-6 lg:flex-row">
       <BoardPanel
         fen={puzzle.fen}
-        arrows={done ? [arrowOf(puzzle.bestUci)] : []}
+        arrows={done ? [arrowOf(puzzle.bestUci, ARROW.best)] : []}
         orientation={side === "w" ? "white" : "black"}
         whiteWin={null}
         scoreText={null}
@@ -64,13 +55,18 @@ const PuzzleBoard = ({ player, puzzle, last, onNext }: BoardProps) => {
             {FEEDBACK[attempt]}
           </p>
         )}
+        {done && !onNext && (
+          <p data-testid="puzzles-done" className="text-sm">
+            {t.puzzlesDone}
+          </p>
+        )}
         <div className="flex flex-wrap gap-2">
           {!done && (
             <Button data-testid="show-answer" onClick={() => setAttempt("shown")}>
               {t.showAnswer}
             </Button>
           )}
-          {!last && (
+          {onNext && (
             <Button
               variant={done ? "primary" : "default"}
               data-testid="next-puzzle"
@@ -94,9 +90,12 @@ const PuzzleBoard = ({ player, puzzle, last, onNext }: BoardProps) => {
 
 const PuzzlesPageFor = ({ player }: { player: Player }) => {
   const query = usePuzzles(player);
-  const [index, setIndex] = useState(0);
+  const [current, setCurrent] = useState<string | null>(null);
   const puzzles = query.data ?? [];
+  const found = puzzles.findIndex((candidate) => idOf(candidate) === current);
+  const index = found === -1 ? 0 : found;
   const puzzle = puzzles[index];
+  const next = puzzles[index + 1];
 
   return (
     <Shell
@@ -133,11 +132,10 @@ const PuzzlesPageFor = ({ player }: { player: Player }) => {
             {t.puzzleCount(index + 1, puzzles.length)}
           </p>
           <PuzzleBoard
-            key={`${puzzle.gameUuid}-${puzzle.ply}`}
+            key={idOf(puzzle)}
             player={player}
             puzzle={puzzle}
-            last={index === puzzles.length - 1}
-            onNext={() => setIndex(index + 1)}
+            onNext={next ? () => setCurrent(idOf(next)) : null}
           />
         </>
       )}

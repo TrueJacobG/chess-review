@@ -16,6 +16,9 @@ const tryMove = (board: Chess, uci: string) => {
   }
 };
 
+export const sideToMove = (fen: string | undefined): "w" | "b" | null =>
+  fen?.split(" ")[1] === "b" ? "b" : fen ? "w" : null;
+
 export type LineStep = { san: string; uci: string; fenAfter: string };
 
 export const playLine = (fen: string, uciMoves: string[]): LineStep[] => {

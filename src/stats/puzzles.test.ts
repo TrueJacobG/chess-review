@@ -51,15 +51,12 @@ describe("puzzlesFrom", () => {
         fen: FEN,
         playedSan: "Qe2",
         bestUci: "f3f7",
-        line: ["f3f7"],
         classification: "blunder",
         opponent: "Opponent",
-        playedAt: "2024-01-05T10:00:00.000Z",
       },
       expect.objectContaining({
         ply: 7,
         classification: "mistake",
-        line: ["c4f7", "e8f7"],
       }),
     ]);
   });
@@ -90,5 +87,17 @@ describe("puzzlesFrom", () => {
     const puzzles = puzzlesFrom([old, recent, unreviewed], reviews, "player");
 
     expect(puzzles.map((puzzle) => puzzle.gameUuid)).toEqual(["new", "old"]);
+  });
+
+  it("skips games the player is not in", () => {
+    const others = game({
+      uuid: "g1",
+      white: { username: "Someone", rating: 1500, result: "win" },
+      black: { username: "Else", rating: 1500, result: "checkmated" },
+    });
+
+    expect(
+      puzzlesFrom([others], new Map([["g1", reviewOf([blunder()])]]), "player"),
+    ).toEqual([]);
   });
 });
