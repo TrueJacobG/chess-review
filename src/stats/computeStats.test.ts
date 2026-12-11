@@ -1,31 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Classification, Color, GameReview, MoveReview } from "../analysis/types.ts";
 import type { Game } from "../chesscom/game.ts";
-import { game } from "../testing/fixtures.ts";
+import { game, moveOf } from "../testing/fixtures.ts";
 import { computeStats } from "./computeStats.ts";
 
-const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const ROOK_ENDING = "8/5pk1/8/8/8/8/4PPK1/R6r w - - 0 40";
-
-const moveOf = (overrides: Partial<MoveReview> = {}): MoveReview => ({
-  ply: 1,
-  color: "w",
-  san: "e4",
-  uci: "e2e4",
-  fenBefore: START,
-  fenAfter: START,
-  clockSeconds: null,
-  scoreBefore: { kind: "cp", value: 0 },
-  scoreAfter: { kind: "cp", value: 0 },
-  whiteWinBefore: 50,
-  whiteWinAfter: 50,
-  bestUci: null,
-  bestPv: [],
-  winDrop: 0,
-  accuracy: 100,
-  classification: "best",
-  ...overrides,
-});
 
 const reviewOf = (
   moves: MoveReview[],
