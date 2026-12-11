@@ -3,19 +3,22 @@ import { reviewGame } from "../analysis/reviewGame.ts";
 import type { Color, ParsedMove } from "../analysis/types.ts";
 import { err, type Result } from "../result.ts";
 import type { GameDetail, PositionEvalDto } from "../shared/api.ts";
+import { fensOf } from "./hostedApi.ts";
 
 type Review = NonNullable<GameDetail["review"]>;
 type Summary = GameDetail["game"];
 
 const MAX_LENGTH = 100_000;
+const STANDARD = new Set([undefined, "Standard", "From Position"]);
 
-export const readPgn = (text: string): Result<ParsedGame, "invalid-pgn"> => {
+export type PasteError = "invalid-pgn" | "unsupported-variant";
+
+export const readPgn = (text: string): Result<ParsedGame, PasteError> => {
   const pgn = text.trim();
   if (pgn === "" || text.length > MAX_LENGTH) return err("invalid-pgn");
-  const parsed = parseGame(pgn);
-  if (!parsed.ok) return parsed;
-  const variant = parsed.value.headers.Variant;
-  return variant === undefined || variant === "Standard" ? parsed : err("invalid-pgn");
+  const variant = /\[Variant "([^"]*)"\]/.exec(pgn)?.[1];
+  if (!STANDARD.has(variant)) return err("unsupported-variant");
+  return parseGame(pgn);
 };
 
 const elo = (value: string | undefined) => {
@@ -24,19 +27,15 @@ const elo = (value: string | undefined) => {
 };
 
 const resultFor = (result: string | undefined, color: Color): Summary["result"] => {
-  const winner = result === "1-0" ? "w" : result === "0-1" ? "b" : null;
-  if (winner === null) return "draw";
-  return winner === color ? "win" : "loss";
+  if (result === "1-0") return color === "w" ? "win" : "loss";
+  if (result === "0-1") return color === "b" ? "win" : "loss";
+  return "draw";
 };
-
-type Accuracy = Review["accuracy"];
-
-const NO_ACCURACY: Accuracy = { white: null, black: null };
 
 export const pastedSummary = (
   headers: Record<string, string>,
   color: Color,
-  accuracy: Accuracy = NO_ACCURACY,
+  accuracy: Review["accuracy"],
 ): Summary => {
   const mine = color === "w" ? "White" : "Black";
   const theirs = color === "w" ? "Black" : "White";
@@ -65,7 +64,7 @@ export const pastedSummary = (
 
 type ReviewDeps = {
   evaluate: (fen: string) => Promise<PositionEvalDto>;
-  onProgress: (done: number, total: number) => void;
+  onProgress: (done: number, total: number, depth: number) => void;
   signal: AbortSignal;
   analyzedAt: string;
 };
@@ -74,14 +73,14 @@ export const reviewPasted = async (
   moves: ParsedMove[],
   { evaluate, onProgress, signal, analyzedAt }: ReviewDeps,
 ): Promise<Review> => {
-  const first = moves[0];
-  const fens = first ? [first.fenBefore, ...moves.map((move) => move.fenAfter)] : [];
+  const fens = fensOf(moves);
   const evaluations: PositionEvalDto[] = [];
   for (const fen of fens) {
     signal.throwIfAborted();
-    evaluations.push(await evaluate(fen));
+    const evaluation = await evaluate(fen);
     signal.throwIfAborted();
-    onProgress(evaluations.length, fens.length);
+    evaluations.push(evaluation);
+    onProgress(evaluations.length, fens.length, evaluation.depth);
   }
   const { moves: reviewed, accuracy } = reviewGame(moves, evaluations);
   return {

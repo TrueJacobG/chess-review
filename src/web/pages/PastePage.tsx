@@ -6,19 +6,24 @@ import { evaluatePosition } from "../api.ts";
 import { Progress } from "../components/Progress.tsx";
 import { ReviewView } from "../components/ReviewView.tsx";
 import { Button, Card, cx, Shell } from "../components/ui.tsx";
-import { pastedSummary, readPgn, reviewPasted } from "../paste.ts";
+import { EXPLORE_DEPTH } from "../hostedApi.ts";
+import { type PasteError, pastedSummary, readPgn, reviewPasted } from "../paste.ts";
 import { describeError } from "../queries.ts";
 import { t } from "../strings.ts";
 
 type Review = NonNullable<GameDetail["review"]>;
 type State =
   | { kind: "idle" }
-  | { kind: "running"; done: number; total: number }
+  | { kind: "running"; done: number; total: number; depth: number }
   | { kind: "done"; game: ParsedGame; review: Review }
   | { kind: "failed"; message: string };
 
-const DEPTH = 14;
 const SIDES: Color[] = ["w", "b"];
+
+const PASTE_ERRORS: Record<PasteError, string> = {
+  "invalid-pgn": t.errors["urn:chess-review:invalid-pgn"],
+  "unsupported-variant": t.unsupportedVariant,
+};
 
 const SidePicker = ({ side, onPick }: { side: Color; onPick: (side: Color) => void }) => (
   <div className="flex items-center gap-2 text-sm text-muted">
@@ -37,6 +42,41 @@ const SidePicker = ({ side, onPick }: { side: Color; onPick: (side: Color) => vo
   </div>
 );
 
+type FormProps = {
+  text: string;
+  side: Color;
+  running: boolean;
+  onText: (text: string) => void;
+  onSide: (side: Color) => void;
+  onSubmit: (event: FormEvent) => void;
+};
+
+const PasteForm = ({ text, side, running, onText, onSide, onSubmit }: FormProps) => (
+  <form className="space-y-3" onSubmit={onSubmit}>
+    <h1 className="text-2xl font-semibold tracking-tight">{t.pasteTitle}</h1>
+    <p className="text-sm text-muted">{t.pasteIntro}</p>
+    <textarea
+      aria-label={t.pasteLabel}
+      data-testid="pgn-input"
+      value={text}
+      onChange={(event) => onText(event.target.value)}
+      placeholder={t.pastePlaceholder}
+      spellCheck={false}
+      rows={10}
+      className={cx(
+        "w-full rounded-xl border border-line bg-surface p-3 font-mono text-sm",
+        "outline-none focus:border-accent",
+      )}
+    />
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <SidePicker side={side} onPick={onSide} />
+      <Button type="submit" variant="primary" data-testid="pgn-analyze" disabled={running}>
+        {t.analyze}
+      </Button>
+    </div>
+  </form>
+);
+
 const Result = ({
   game,
   review,
@@ -45,41 +85,37 @@ const Result = ({
   game: ParsedGame;
   review: Review;
   side: Color;
-}) => {
-  const { headers } = game;
-  return (
-    <>
-      <h1 className="text-2xl font-semibold tracking-tight" data-testid="paste-title">
-        {t.pastedVersus(headers.White ?? t.white, headers.Black ?? t.black)}
-      </h1>
-      <ReviewView game={pastedSummary(headers, side, review.accuracy)} review={review} />
-    </>
-  );
-};
+}) => (
+  <>
+    <h1 className="text-2xl font-semibold tracking-tight" data-testid="paste-title">
+      {t.pastedVersus(game.headers.White ?? t.white, game.headers.Black ?? t.black)}
+    </h1>
+    <ReviewView game={pastedSummary(game.headers, side, review.accuracy)} review={review} />
+  </>
+);
 
-export const PastePage = () => {
-  const [text, setText] = useState("");
-  const [side, setSide] = useState<Color>("w");
+const useReview = () => {
   const [state, setState] = useState<State>({ kind: "idle" });
   const controller = useRef<AbortController | null>(null);
 
   useEffect(() => () => controller.current?.abort(), []);
 
-  const analyze = async (event: FormEvent) => {
-    event.preventDefault();
+  const run = async (text: string) => {
     const game = readPgn(text);
     if (!game.ok) {
-      setState({ kind: "failed", message: t.errors["urn:chess-review:invalid-pgn"] });
+      setState({ kind: "failed", message: PASTE_ERRORS[game.error] });
       return;
     }
     controller.current?.abort();
     const current = new AbortController();
     controller.current = current;
-    setState({ kind: "running", done: 0, total: game.value.moves.length + 1 });
+    const total = game.value.moves.length + 1;
+    setState({ kind: "running", done: 0, total, depth: EXPLORE_DEPTH });
     try {
       const review = await reviewPasted(game.value.moves, {
         evaluate: evaluatePosition,
-        onProgress: (done, total) => setState({ kind: "running", done, total }),
+        onProgress: (done, all, depth) =>
+          setState({ kind: "running", done, total: all, depth }),
         signal: current.signal,
         analyzedAt: new Date().toISOString(),
       });
@@ -90,51 +126,44 @@ export const PastePage = () => {
     }
   };
 
+  return { state, run, reset: () => setState({ kind: "idle" }) };
+};
+
+export const PastePage = () => {
+  const [text, setText] = useState("");
+  const [side, setSide] = useState<Color>("w");
+  const { state, run, reset } = useReview();
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    void run(text);
+  };
+
   return (
     <Shell crumbs={[{ label: t.pasteTitle }]}>
       <div className="space-y-4">
         {state.kind === "done" ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <SidePicker side={side} onPick={setSide} />
-            <Button data-testid="paste-again" onClick={() => setState({ kind: "idle" })}>
+            <Button data-testid="paste-again" onClick={reset}>
               {t.pasteAgain}
             </Button>
           </div>
         ) : (
-          <form className="space-y-3" onSubmit={analyze}>
-            <h1 className="text-2xl font-semibold tracking-tight">{t.pasteTitle}</h1>
-            <p className="text-sm text-muted">{t.pasteIntro}</p>
-            <textarea
-              aria-label={t.pasteLabel}
-              data-testid="pgn-input"
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              placeholder={t.pastePlaceholder}
-              spellCheck={false}
-              rows={10}
-              className={cx(
-                "w-full rounded-xl border border-line bg-surface p-3 font-mono text-sm",
-                "outline-none focus:border-accent",
-              )}
-            />
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <SidePicker side={side} onPick={setSide} />
-              <Button
-                type="submit"
-                variant="primary"
-                data-testid="pgn-analyze"
-                disabled={state.kind === "running"}
-              >
-                {t.analyze}
-              </Button>
-            </div>
-          </form>
+          <PasteForm
+            text={text}
+            side={side}
+            running={state.kind === "running"}
+            onText={setText}
+            onSide={setSide}
+            onSubmit={submit}
+          />
         )}
         {state.kind === "running" && (
           <Progress
             analysis={{
               state: "running",
-              depth: DEPTH,
+              depth: state.depth,
               done: state.done,
               total: state.total,
               whiteWins: [],

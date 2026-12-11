@@ -12,6 +12,8 @@ const PGN = [
   "1. f3 e5 2. g4 Qh4# 0-1",
 ].join("\n");
 
+const NONE = { white: null, black: null };
+
 const evaluation = (fen: string): PositionEvalDto => ({
   whiteWin: 50,
   score: { kind: "cp", value: 0 },
@@ -45,7 +47,21 @@ describe("readPgn", () => {
   it("rejects variants", () => {
     const chess960 = `[Variant "Chess960"]\n${PGN}`;
 
-    expect(readPgn(chess960)).toEqual({ ok: false, error: "invalid-pgn" });
+    expect(readPgn(chess960)).toEqual({ ok: false, error: "unsupported-variant" });
+  });
+
+  it("accepts a standard game from a set-up position", () => {
+    const fromPosition = [
+      '[Variant "From Position"]',
+      '[SetUp "1"]',
+      '[FEN "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"]',
+      "",
+      "1. e4 Kd7 *",
+    ].join("\n");
+
+    const result = readPgn(fromPosition);
+
+    expect(result.ok && result.value.moves).toHaveLength(2);
   });
 
   it("rejects a paste longer than any real game", () => {
@@ -58,7 +74,7 @@ describe("readPgn", () => {
 
 describe("pastedSummary", () => {
   it("describes the game from white's side", () => {
-    const summary = pastedSummary(parsed().headers, "w");
+    const summary = pastedSummary(parsed().headers, "w", NONE);
 
     expect(summary).toMatchObject({
       color: "w",
@@ -83,7 +99,7 @@ describe("pastedSummary", () => {
   });
 
   it("falls back when headers are missing", () => {
-    const summary = pastedSummary({}, "w");
+    const summary = pastedSummary({}, "w", NONE);
 
     expect(summary).toMatchObject({ result: "draw", opponent: "Black", rating: 0 });
   });

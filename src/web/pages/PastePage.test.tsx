@@ -78,6 +78,12 @@ describe("paste page", () => {
     );
   });
 
+  it("explains that variants are not supported", async () => {
+    await paste(`[Variant "Chess960"]\n${PGN}`);
+
+    expect(await screen.findByTestId("paste-error")).toHaveTextContent("standard chess");
+  });
+
   it("explains a missing engine", async () => {
     serveEngine(true);
 

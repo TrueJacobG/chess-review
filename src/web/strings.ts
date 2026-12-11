@@ -33,6 +33,7 @@ export const t = {
   pasteLabel: "PGN",
   pastePlaceholder: '[White "..."]\n[Black "..."]\n\n1. e4 e5 2. Nf3 ...',
   pasteAgain: "Paste another game",
+  unsupportedVariant: "Only standard chess can be reviewed, not variants.",
   analyze: "Analyze",
   youPlayed: "You played",
   pastedVersus: (white: string, black: string) => `${white} vs ${black}`,
