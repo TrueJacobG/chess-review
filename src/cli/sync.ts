@@ -1,9 +1,9 @@
-import type { Player } from "../shared/player.ts";
 import { type ClientError, createChessComClient } from "../chesscom/client.ts";
 import type { Config } from "../config.ts";
 import { LOCAL_DEVICE } from "../db/device.ts";
 import type { GameStore } from "../db/gameStore.ts";
 import { openStores } from "../db/openStores.ts";
+import type { Player } from "../shared/player.ts";
 import { syncPlayer } from "../sync/syncPlayer.ts";
 import { parseCli } from "./shared.ts";
 

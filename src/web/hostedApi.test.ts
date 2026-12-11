@@ -8,6 +8,7 @@ import { createEngineProvider } from "../engine/engineProvider.ts";
 import { err, ok } from "../result.ts";
 import { createApp } from "../server/app.ts";
 import { gameDetailSchema, gamesPageSchema } from "../shared/api.ts";
+import type { Player } from "../shared/player.ts";
 import { scriptedTransport } from "../testing/fakeStockfish.ts";
 import { game } from "../testing/fixtures.ts";
 import { createHostedApi, type HttpApi } from "./hostedApi.ts";
@@ -35,10 +36,12 @@ const browserStockfish = () => {
   });
 };
 
+const PLAYER: Player = { site: "chesscom", username: "Player" };
+
 const server = async () => {
   const db = openDb(":memory:");
   const games = createGameStore(db);
-  await games.saveMonth("player", "2023-11", [game({ pgn })], new Date());
+  await games.saveMonth(PLAYER, "2023-11", [game({ pgn })], new Date());
   return createApp({
     games,
     reviews: createReviewStore(db),
@@ -59,20 +62,21 @@ afterEach(async () => {
 
 const httpOver = (app: App): HttpApi => {
   const headers = { cookie: `chess_review_device=${DEVICE}` };
-  const path = (username: string, id: string) => `/api/players/${username}/games/${id}`;
+  const base = ({ site, username }: Player) => `/api/players/${site}/${username}`;
+  const path = (player: Player, id: string) => `${base(player)}/games/${id}`;
   return {
-    fetchGame: async (username, id) =>
+    fetchGame: async (player, id) =>
       gameDetailSchema.parse(
-        (await app.inject({ url: path(username, id), headers })).json(),
+        (await app.inject({ url: path(player, id), headers })).json(),
       ),
-    fetchUnanalyzed: async (username, limit) => {
-      const url = `/api/players/${username}/games?analyzed=no&limit=${limit}`;
+    fetchUnanalyzed: async (player, limit) => {
+      const url = `${base(player)}/games?analyzed=no&limit=${limit}`;
       return gamesPageSchema.parse((await app.inject({ url, headers })).json());
     },
-    uploadReview: async (username, id, upload) => {
+    uploadReview: async (player, id, upload) => {
       const response = await app.inject({
         method: "POST",
-        url: `${path(username, id)}/review`,
+        url: `${path(player, id)}/review`,
         headers: { ...headers, "content-type": "application/json" },
         payload: JSON.stringify(upload),
       });
@@ -95,9 +99,9 @@ describe("hosted api", () => {
   it("analyzes a game in the browser and the server accepts the review", async () => {
     const { api, http } = await setup();
 
-    const queued = await api.analyzeGame("Player", uuid, false);
+    const queued = await api.analyzeGame(PLAYER, uuid, false);
     await api.idle();
-    const stored = await http.fetchGame("Player", uuid);
+    const stored = await http.fetchGame(PLAYER, uuid);
 
     expect(queued.analysis).toMatchObject({ depth: 12, error: null });
     expect(stored.review).toMatchObject({ engine: "Stockfish 19 WASM", depth: 12 });
@@ -107,21 +111,21 @@ describe("hosted api", () => {
   it("queues the latest unanalyzed games once", async () => {
     const { api, http } = await setup();
 
-    const first = await api.analyzeLatest("Player", 5);
+    const first = await api.analyzeLatest(PLAYER, 5);
     await api.idle();
-    const second = await api.analyzeLatest("Player", 5);
+    const second = await api.analyzeLatest(PLAYER, 5);
 
     expect(first).toEqual({ queued: 1 });
     expect(second).toEqual({ queued: 0 });
-    expect((await http.fetchGame("Player", uuid)).review).not.toBeNull();
+    expect((await http.fetchGame(PLAYER, uuid)).review).not.toBeNull();
   });
 
   it("reports a missing engine in the analysis status", async () => {
     const { api } = await setup(async () => err("not-found"));
 
-    await api.analyzeGame("Player", uuid, false);
+    await api.analyzeGame(PLAYER, uuid, false);
     await api.idle();
-    const detail = await api.fetchGame("Player", uuid);
+    const detail = await api.fetchGame(PLAYER, uuid);
 
     expect(detail.analysis).toMatchObject({
       state: "failed",

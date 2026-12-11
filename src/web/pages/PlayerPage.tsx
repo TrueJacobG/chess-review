@@ -1,7 +1,7 @@
-import type { Player, Site } from "../../shared/player.ts";
 import { useDeferredValue, useEffect, useRef } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { type GameSummary, gamesQuerySchema, timeClasses } from "../../shared/api.ts";
+import type { Player, Site } from "../../shared/player.ts";
 import type { GamesFilter } from "../api.ts";
 import {
   Button,
@@ -222,11 +222,7 @@ const Actions = ({ player }: { player: Player }) => {
   return (
     <div className="flex flex-col items-end gap-2">
       <div className="flex flex-wrap gap-2">
-        <Link
-          to={paths.stats(player)}
-          data-testid="stats-link"
-          className={buttonClass()}
-        >
+        <Link to={paths.stats(player)} data-testid="stats-link" className={buttonClass()}>
           {t.statsLink}
         </Link>
         <Button data-testid="refresh" disabled={syncing} onClick={() => refresh.mutate()}>

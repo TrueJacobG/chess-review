@@ -1,6 +1,7 @@
 import type { Player } from "../shared/player.ts";
 
-const player = ({ site, username }: Player) => `/p/${site}/${encodeURIComponent(username)}`;
+const player = ({ site, username }: Player) =>
+  `/p/${site}/${encodeURIComponent(username)}`;
 
 export const paths = {
   home: "/",

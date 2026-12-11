@@ -33,11 +33,9 @@ describe("syncPlayer", () => {
       ok: true,
       value: { monthsFetched: 3, gamesStored: 3, gamesSkipped: 0 },
     });
-    expect((await store.listGames({ site: "chesscom", username: user })).map((g) => g.uuid)).toEqual([
-      "jan",
-      "feb",
-      "mar",
-    ]);
+    expect(
+      (await store.listGames({ site: "chesscom", username: user })).map((g) => g.uuid),
+    ).toEqual(["jan", "feb", "mar"]);
   });
 
   it("skips months that were fetched after they were complete", async () => {
@@ -134,7 +132,9 @@ describe("syncPlayer", () => {
 
     expect(first).toEqual({ ok: false, error: "rate-limited" });
     expect(limited.calls).toEqual([`list:${user}`, "get:2024-01", "get:2024-02"]);
-    expect([...(await store.syncedMonths({ site: "chesscom", username: user })).keys()]).toEqual(["2024-01"]);
+    expect([
+      ...(await store.syncedMonths({ site: "chesscom", username: user })).keys(),
+    ]).toEqual(["2024-01"]);
 
     const resumed = fakeClient(games);
     await syncPlayer(

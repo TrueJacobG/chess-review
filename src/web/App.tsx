@@ -17,7 +17,11 @@ export const AppRoutes = () => (
     <Route path="/" element={<HomePage />} />
     <Route path="/paste" element={<PastePage />} />
     {siteSchema.options.flatMap((site) => [
-      <Route key={site} path={`/p/${site}/:username`} element={<PlayerPage site={site} />} />,
+      <Route
+        key={site}
+        path={`/p/${site}/:username`}
+        element={<PlayerPage site={site} />}
+      />,
       <Route
         key={`${site}-stats`}
         path={`/p/${site}/:username/stats`}

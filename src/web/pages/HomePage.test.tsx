@@ -10,6 +10,7 @@ const recents = (usernames: string[]) =>
   http.get("*/api/players", () =>
     HttpResponse.json({
       players: usernames.map((username) => ({
+        site: "chesscom",
         username,
         games: 3,
         lastActiveAt: "2026-12-01T00:00:00.000Z",
@@ -19,7 +20,7 @@ const recents = (usernames: string[]) =>
 
 const playerPage = () =>
   server.use(
-    http.get("*/api/players/:username/games", ({ params }) =>
+    http.get("*/api/players/:site/:username/games", ({ params }) =>
       HttpResponse.json({
         username: String(params.username),
         games: [],
@@ -27,7 +28,7 @@ const playerPage = () =>
         nextOffset: null,
       }),
     ),
-    http.post("*/api/players/:username/sync", () =>
+    http.post("*/api/players/:site/:username/sync", () =>
       HttpResponse.json({ monthsFetched: 0, gamesStored: 0, gamesSkipped: 0 }),
     ),
   );

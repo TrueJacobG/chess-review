@@ -201,15 +201,18 @@ export const createApp = (deps: AppDeps) => {
     return { username, ...pageOf(history, query.data) };
   });
 
-  app.get<GameParams>("/api/players/:site/:username/games/:uuid", async (request, reply) => {
-    const player = playerOf(request.params);
-    if (!player) return invalidUsername(reply);
-    const { username } = player;
-    const game = await findGame(username, request.params.uuid);
-    const detail = game ? await detailOf(game, username, request.deviceId) : null;
-    if (!detail) return problem(reply, 404, "game-not-found", "Game not found");
-    return detail;
-  });
+  app.get<GameParams>(
+    "/api/players/:site/:username/games/:uuid",
+    async (request, reply) => {
+      const player = playerOf(request.params);
+      if (!player) return invalidUsername(reply);
+      const { username } = player;
+      const game = await findGame(username, request.params.uuid);
+      const detail = game ? await detailOf(game, username, request.deviceId) : null;
+      if (!detail) return problem(reply, 404, "game-not-found", "Game not found");
+      return detail;
+    },
+  );
 
   if (!deps.hosted) {
     app.post<GameParams & { Querystring: { depth?: string } }>(

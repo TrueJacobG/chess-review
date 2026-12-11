@@ -10,9 +10,9 @@ describe("parsePlayer", () => {
   });
 
   it("reads a chess.com profile link", () => {
-    expect(parsePlayer("https://www.chess.com/member/SomePlayer?tab=x", "lichess")).toEqual(
-      { site: "chesscom", username: "someplayer" },
-    );
+    expect(
+      parsePlayer("https://www.chess.com/member/SomePlayer?tab=x", "lichess"),
+    ).toEqual({ site: "chesscom", username: "someplayer" });
   });
 
   it("reads a Lichess profile link whatever site is picked", () => {

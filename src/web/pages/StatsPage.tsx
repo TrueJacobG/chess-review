@@ -1,7 +1,7 @@
-import type { Player, Site } from "../../shared/player.ts";
 import type { ReactNode } from "react";
 import { useParams } from "react-router";
 import type { Stats } from "../../shared/api.ts";
+import type { Player, Site } from "../../shared/player.ts";
 import { RatingTrend } from "../components/RatingTrend.tsx";
 import { Card, Shell } from "../components/ui.tsx";
 import { paths } from "../paths.ts";
@@ -166,7 +166,10 @@ const StatsPageFor = ({ player }: { player: Player }) => {
   const query = useStats(player);
   return (
     <Shell
-      crumbs={[{ label: player.username, to: paths.player(player) }, { label: t.statsLink }]}
+      crumbs={[
+        { label: player.username, to: paths.player(player) },
+        { label: t.statsLink },
+      ]}
     >
       <h1 className="mb-8 text-2xl font-semibold tracking-tight">
         {t.statsTitle(player.username)}

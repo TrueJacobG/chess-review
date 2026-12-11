@@ -7,10 +7,12 @@ import { detail, summary } from "../testing/fixtures.ts";
 import { renderApp } from "../testing/render.tsx";
 import { server } from "../testing/server.ts";
 
-const gameRoute = "/p/me/games/game-1";
+const gameRoute = "/p/chesscom/me/games/game-1";
 
 const serveGame = (body = detail()) =>
-  server.use(http.get("*/api/players/me/games/game-1", () => HttpResponse.json(body)));
+  server.use(
+    http.get("*/api/players/chesscom/me/games/game-1", () => HttpResponse.json(body)),
+  );
 
 describe("review page for an analyzed game", () => {
   it("shows accuracy and every move", async () => {
@@ -217,11 +219,11 @@ describe("review page for a game that was not analyzed", () => {
     const depths: (string | null)[] = [];
     let polls = 0;
     server.use(
-      http.get("*/api/players/me/games/game-1", () => {
+      http.get("*/api/players/chesscom/me/games/game-1", () => {
         polls += 1;
         return HttpResponse.json(polls === 1 ? unanalyzed : detail());
       }),
-      http.post("*/api/players/me/games/game-1/analyze", ({ request }) => {
+      http.post("*/api/players/chesscom/me/games/game-1/analyze", ({ request }) => {
         depths.push(new URL(request.url).searchParams.get("depth"));
         return HttpResponse.json(running(2));
       }),
@@ -241,7 +243,9 @@ describe("review page for a game that was not analyzed", () => {
 
   it("steps through the moves while the analysis runs", async () => {
     server.use(
-      http.get("*/api/players/me/games/game-1", () => HttpResponse.json(running(1))),
+      http.get("*/api/players/chesscom/me/games/game-1", () =>
+        HttpResponse.json(running(1)),
+      ),
     );
     const user = userEvent.setup();
     renderApp(gameRoute);
@@ -255,8 +259,8 @@ describe("review page for a game that was not analyzed", () => {
   it("tells the player how to fix a missing Stockfish and retries", async () => {
     let retried = false;
     server.use(
-      http.get("*/api/players/me/games/game-1", () => HttpResponse.json(failed)),
-      http.post("*/api/players/me/games/game-1/analyze", () => {
+      http.get("*/api/players/chesscom/me/games/game-1", () => HttpResponse.json(failed)),
+      http.post("*/api/players/chesscom/me/games/game-1/analyze", () => {
         retried = true;
         return HttpResponse.json(running(0));
       }),
@@ -277,13 +281,13 @@ describe("deeper analysis", () => {
     const quick = detail();
     const depths: (string | null)[] = [];
     server.use(
-      http.get("*/api/players/me/games/game-1", () =>
+      http.get("*/api/players/chesscom/me/games/game-1", () =>
         HttpResponse.json({
           ...quick,
           review: quick.review && { ...quick.review, depth: 12 },
         }),
       ),
-      http.post("*/api/players/me/games/game-1/analyze", ({ request }) => {
+      http.post("*/api/players/chesscom/me/games/game-1/analyze", ({ request }) => {
         depths.push(new URL(request.url).searchParams.get("depth"));
         return HttpResponse.json({
           ...quick,
@@ -321,7 +325,7 @@ describe("deeper analysis", () => {
 describe("review page errors", () => {
   it("shows an error for an unknown game", async () => {
     server.use(
-      http.get("*/api/players/me/games/game-1", () =>
+      http.get("*/api/players/chesscom/me/games/game-1", () =>
         HttpResponse.json(
           {
             type: "urn:chess-review:game-not-found",

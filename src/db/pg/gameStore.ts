@@ -1,5 +1,6 @@
 import { and, asc, eq, getTableColumns, or, type SQL, sql } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
+import type { Player } from "../../shared/player.ts";
 import {
   fromRow,
   type GameStore,
@@ -8,7 +9,6 @@ import {
   recentPlayersSql,
   toRow,
 } from "../gameStore.ts";
-import type { Player } from "../../shared/player.ts";
 import type { PgDb } from "./open.ts";
 import { devicePlayers, games, syncedMonths } from "./schema.ts";
 

@@ -1,7 +1,7 @@
-import type { Player, Site } from "../../shared/player.ts";
 import { useEffect, useRef } from "react";
 import { useParams } from "react-router";
 import type { GameDetail } from "../../shared/api.ts";
+import type { Player, Site } from "../../shared/player.ts";
 import { PendingView } from "../components/PendingView.tsx";
 import { Progress } from "../components/Progress.tsx";
 import { ReviewView } from "../components/ReviewView.tsx";

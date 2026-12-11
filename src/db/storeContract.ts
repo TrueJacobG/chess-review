@@ -70,7 +70,10 @@ export const describeStores = (open: () => Promise<Stores>) => {
 
       await store.saveMonth(cc("opponent"), "2024-01", [later, earlier], fetchedAt);
 
-      expect((await store.listGames(cc("opponent"))).map((g) => g.uuid)).toEqual(["a", "b"]);
+      expect((await store.listGames(cc("opponent"))).map((g) => g.uuid)).toEqual([
+        "a",
+        "b",
+      ]);
     });
 
     it("updates a game in place when it is saved again", async () => {
@@ -176,8 +179,18 @@ export const describeStores = (open: () => Promise<Stores>) => {
       const recent = await store.recentPlayers(device, 10);
 
       expect(recent).toEqual([
-        { site: "chesscom", username: "Rival", games: 2, lastActiveAt: at("2024-04-01T00:00:00.000Z") },
-        { site: "chesscom", username: "Player", games: 1, lastActiveAt: at("2024-03-01T00:00:00.000Z") },
+        {
+          site: "chesscom",
+          username: "Rival",
+          games: 2,
+          lastActiveAt: at("2024-04-01T00:00:00.000Z"),
+        },
+        {
+          site: "chesscom",
+          username: "Player",
+          games: 1,
+          lastActiveAt: at("2024-03-01T00:00:00.000Z"),
+        },
       ]);
     });
 
@@ -186,7 +199,10 @@ export const describeStores = (open: () => Promise<Stores>) => {
       await store.saveMonth(
         li("player"),
         "2024-01",
-        [game({ uuid: "li-1", site: "lichess" }), game({ uuid: "li-2", site: "lichess" })],
+        [
+          game({ uuid: "li-1", site: "lichess" }),
+          game({ uuid: "li-2", site: "lichess" }),
+        ],
         fetchedAt,
       );
       await store.touchPlayer(device, cc("player"), fetchedAt);
@@ -194,9 +210,11 @@ export const describeStores = (open: () => Promise<Stores>) => {
 
       const recent = await store.recentPlayers(device, 10);
 
-      expect(recent.map(({ site, games }) => ({ site, games })).toSorted((a, b) =>
-        a.site.localeCompare(b.site),
-      )).toEqual([
+      expect(
+        recent
+          .map(({ site, games }) => ({ site, games }))
+          .toSorted((a, b) => a.site.localeCompare(b.site)),
+      ).toEqual([
         { site: "chesscom", games: 1 },
         { site: "lichess", games: 2 },
       ]);

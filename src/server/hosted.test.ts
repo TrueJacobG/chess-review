@@ -40,7 +40,12 @@ const build = async (mode: "hosted" | "local" = "hosted", proxySecret?: string) 
   const time = clock();
   const db = openDb(":memory:");
   const games = createGameStore(db);
-  await games.saveMonth({ site: "chesscom", username: "player" }, "2023-11", [game({ pgn })], time.now());
+  await games.saveMonth(
+    { site: "chesscom", username: "player" },
+    "2023-11",
+    [game({ pgn })],
+    time.now(),
+  );
   const ids = [DEVICE_A, DEVICE_B];
   const app = createApp({
     games,

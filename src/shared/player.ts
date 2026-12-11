@@ -16,7 +16,8 @@ const LINKS: { site: Site; pattern: RegExp }[] = [
   { site: "lichess", pattern: /lichess\.org\/@\/([^/?#]+)/i },
 ];
 
-export const isSite = (value: string): value is Site => siteSchema.safeParse(value).success;
+export const isSite = (value: string): value is Site =>
+  siteSchema.safeParse(value).success;
 
 export const linkedPlayer = (raw: string): { site: Site; username: string } | null => {
   const text = raw.trim();
