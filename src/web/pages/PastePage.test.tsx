@@ -57,6 +57,11 @@ describe("paste page", () => {
     expect(await screen.findByTestId("move-4")).toHaveTextContent("Qh4#");
     expect(screen.getByTestId("paste-title")).toHaveTextContent("Player vs Opponent");
     expect(screen.getByTestId("count-best")).toBeInTheDocument();
+    const pgn = decodeURIComponent(
+      screen.getByTestId("pgn-download").getAttribute("href")?.split(",")[1] ?? "",
+    );
+    expect(pgn).toContain('[White "Player"]');
+    expect(pgn).toContain("2... Qh4#");
   });
 
   it("switches the side without analyzing again", async () => {
