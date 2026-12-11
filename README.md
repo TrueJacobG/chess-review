@@ -77,6 +77,7 @@ Everything has a default. Override it with a flag or an environment variable. Fl
 | Postgres instead of SQLite | none | `CHESS_REVIEW_DATABASE_URL` (`postgres://user:password@host:5432/db`) | none, uses the SQLite file |
 | Hosted mode: browser engine, device cookies, rate limits | none | `CHESS_REVIEW_MODE=hosted` | `local` |
 | Address the server binds to (hosted mode only) | none | `CHESS_REVIEW_HOST` | `127.0.0.1` |
+| Secret a proxy in front must send (hosted mode only, 32+ characters) | none | `CHESS_REVIEW_PROXY_SECRET` | none |
 | Contact added to the User-Agent | `--contact <text>` | `CHESS_REVIEW_CONTACT` | none |
 | Stockfish binary | `--engine <path>` | `CHESS_REVIEW_ENGINE` | `stockfish` on your PATH |
 | Web view port | `--port <n>` | `CHESS_REVIEW_PORT` | 4173 |
@@ -131,7 +132,7 @@ Nothing leaves your machine except requests to `api.chess.com` for the username 
 
 ## Hosted mode
 
-`CHESS_REVIEW_MODE=hosted` turns `serve` into a small public site. Stockfish runs in the visitor's browser as WebAssembly (the threaded build when the page is cross-origin isolated, the lite single-threaded build otherwise). The browser uploads its evaluations and the server checks them against the stored game before it saves the review. Each browser gets a random device id in an httpOnly cookie: games are shared, reviews and recent players belong to the device. Every address gets 30 syncs, 300 uploads and 600 reads per hour. Hosted mode never starts Stockfish on the server. Use it with `CHESS_REVIEW_DATABASE_URL` and put it behind HTTPS, because the cookie is `Secure`.
+`CHESS_REVIEW_MODE=hosted` turns `serve` into a small public site. Stockfish runs in the visitor's browser as WebAssembly (the threaded build when the page is cross-origin isolated, the lite single-threaded build otherwise). The browser uploads its evaluations and the server checks them against the stored game before it saves the review. Each browser gets a random device id in an httpOnly cookie: games are shared, reviews and recent players belong to the device. Every address gets 30 syncs, 300 uploads and 600 reads per hour. Hosted mode never starts Stockfish on the server. Use it with `CHESS_REVIEW_DATABASE_URL` and put it behind HTTPS, because the cookie is `Secure`. When a proxy such as a Cloudflare Worker sits in front, set `CHESS_REVIEW_PROXY_SECRET`: the server then answers 403 to any request without a matching `x-chess-proxy-secret` header and rate-limits by the `x-chess-client-ip` header the proxy sends.
 
 ## Roadmap
 

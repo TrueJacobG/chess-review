@@ -36,7 +36,7 @@ const upload = (): ReviewUpload => ({
 
 const cookieOf = (device: string) => ({ cookie: `chess_review_device=${device}` });
 
-const build = async (mode: "hosted" | "local" = "hosted") => {
+const build = async (mode: "hosted" | "local" = "hosted", proxySecret?: string) => {
   const time = clock();
   const db = openDb(":memory:");
   const games = createGameStore(db);
@@ -50,7 +50,12 @@ const build = async (mode: "hosted" | "local" = "hosted") => {
     now: time.now,
     sync: async () => ok({ monthsFetched: 0, gamesStored: 0, gamesSkipped: 0 }),
     ...(mode === "hosted"
-      ? { hosted: { newDeviceId: () => ids.shift() ?? "spent" } }
+      ? {
+          hosted: {
+            newDeviceId: () => ids.shift() ?? "spent",
+            proxySecret: proxySecret ?? null,
+          },
+        }
       : {}),
   });
   return { app, time };
@@ -58,8 +63,8 @@ const build = async (mode: "hosted" | "local" = "hosted") => {
 
 type TestApp = Awaited<ReturnType<typeof build>>["app"];
 let opened: TestApp[] = [];
-const open = async (mode?: "hosted" | "local") => {
-  const built = await build(mode);
+const open = async (mode?: "hosted" | "local", proxySecret?: string) => {
+  const built = await build(mode, proxySecret);
   opened = [...opened, built.app];
   return built;
 };
@@ -116,6 +121,14 @@ describe("hosted mode", () => {
 
     expect(mine.json().players).toHaveLength(1);
     expect(theirs.json().players).toEqual([]);
+  });
+
+  it("sets no cookie on static files, so a shared cache never hands out a device", async () => {
+    const { app } = await open();
+
+    const response = await app.inject({ url: "/engine/stockfish-19.js" });
+
+    expect(response.headers["set-cookie"]).toBeUndefined();
   });
 
   it("sets no cookie in local mode", async () => {
@@ -241,5 +254,51 @@ describe("hosted limits", () => {
     expect(refused.json().type).toBe("urn:chess-review:rate-limited");
     expect(otherAddress.statusCode).toBe(200);
     expect(later.statusCode).toBe(200);
+  });
+});
+
+describe("hosted behind a proxy", () => {
+  const SECRET = "p".repeat(40);
+  const viaProxy = (ip: string) => ({
+    ...cookieOf(DEVICE_A),
+    "x-chess-proxy-secret": SECRET,
+    "x-chess-client-ip": ip,
+  });
+
+  it("refuses requests that did not come through the proxy", async () => {
+    const { app } = await open("hosted", SECRET);
+
+    const direct = await app.inject({ url: "/api/config" });
+    const wrong = await app.inject({
+      url: "/",
+      headers: { "x-chess-proxy-secret": "q".repeat(40) },
+    });
+
+    expect([direct.statusCode, wrong.statusCode]).toEqual([403, 403]);
+    expect(direct.json().type).toBe("urn:chess-review:forbidden");
+  });
+
+  it("serves requests that carry the secret", async () => {
+    const { app } = await open("hosted", SECRET);
+
+    const response = await app.inject({
+      url: "/api/config",
+      headers: viaProxy("203.0.113.7"),
+    });
+
+    expect(response.statusCode).toBe(200);
+  });
+
+  it("rate-limits by the address the proxy reports", async () => {
+    const { app } = await open("hosted", SECRET);
+    const sync = (ip: string) =>
+      app.inject({ method: "POST", url: `${base}/sync`, headers: viaProxy(ip) });
+    for (let count = 0; count < 30; count += 1) await sync("203.0.113.7");
+
+    const refused = await sync("203.0.113.7");
+    const otherVisitor = await sync("203.0.113.8");
+
+    expect(refused.statusCode).toBe(429);
+    expect(otherVisitor.statusCode).toBe(200);
   });
 });

@@ -17,6 +17,7 @@ export type Mode = "local" | "hosted";
 export type Config = {
   mode: Mode;
   host: string;
+  proxySecret: string | null;
   username: string | null;
   dbPath: string;
   databaseUrl: string | null;
@@ -102,6 +103,20 @@ const hostOf = (
     : err("host can only change with CHESS_REVIEW_MODE=hosted");
 };
 
+const SECRET_MIN = 32;
+
+const proxySecretOf = (
+  raw: string | undefined,
+  mode: Result<Mode, string>,
+): Result<string | null, string> => {
+  if (raw === undefined) return ok(null);
+  if (!mode.ok || mode.value !== "hosted")
+    return err("proxy secret can only be set with CHESS_REVIEW_MODE=hosted");
+  return raw.length >= SECRET_MIN
+    ? ok(raw)
+    : err(`proxy secret must be at least ${SECRET_MIN} characters`);
+};
+
 const defaultThreads = (cpuCount: number) => Math.min(8, Math.max(1, cpuCount - 2));
 
 export const loadConfig = ({
@@ -149,10 +164,18 @@ export const loadConfig = ({
   const database = databaseUrl(clean(env.CHESS_REVIEW_DATABASE_URL));
   const mode = modeOf(clean(env.CHESS_REVIEW_MODE));
   const host = hostOf(clean(env.CHESS_REVIEW_HOST), mode);
+  const proxySecret = proxySecretOf(clean(env.CHESS_REVIEW_PROXY_SECRET), mode);
 
-  const errors = [depth, threads, hashMb, port, database, mode, host].flatMap(
-    (setting) => (setting.ok ? [] : [setting.error]),
-  );
+  const errors = [
+    depth,
+    threads,
+    hashMb,
+    port,
+    database,
+    mode,
+    host,
+    proxySecret,
+  ].flatMap((setting) => (setting.ok ? [] : [setting.error]));
   if (
     !depth.ok ||
     !threads.ok ||
@@ -160,13 +183,15 @@ export const loadConfig = ({
     !port.ok ||
     !database.ok ||
     !mode.ok ||
-    !host.ok
+    !host.ok ||
+    !proxySecret.ok
   )
     return err(errors);
 
   return ok({
     mode: mode.value,
     host: host.value,
+    proxySecret: proxySecret.value,
     username: username?.toLowerCase() ?? null,
     dbPath: clean(flags.db) ?? clean(env.CHESS_REVIEW_DB) ?? "data/chess-review.db",
     databaseUrl: database.value,

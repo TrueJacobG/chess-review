@@ -37,7 +37,7 @@ Environment:
   CHESS_REVIEW_USERNAME, CHESS_REVIEW_DB, CHESS_REVIEW_CONTACT,
   CHESS_REVIEW_ENGINE, CHESS_REVIEW_DEPTH, CHESS_REVIEW_THREADS, CHESS_REVIEW_HASH_MB, CHESS_REVIEW_PORT,
   CHESS_REVIEW_DATABASE_URL (Postgres instead of the SQLite file),
-  CHESS_REVIEW_MODE (local or hosted), CHESS_REVIEW_HOST (hosted mode only)
+  CHESS_REVIEW_MODE (local or hosted), CHESS_REVIEW_HOST and CHESS_REVIEW_PROXY_SECRET (hosted mode only)
 `;
 
 const isHelp = (args: string[]) => args.includes("-h") || args.includes("--help");
