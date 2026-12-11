@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import type { RecentPlayers } from "../../shared/api.ts";
-import { parseUsername } from "../../shared/username.ts";
+import { DEFAULT_SITE, parsePlayer } from "../../shared/player.ts";
 import { Button, Shell } from "../components/ui.tsx";
 import { paths } from "../paths.ts";
 import { useRecentPlayers } from "../queries.ts";
@@ -40,7 +40,7 @@ const RecentList = ({ players, filter }: { players: Player[]; filter: string }) 
       {shown.map((player) => (
         <li key={player.username}>
           <Link
-            to={paths.player(player.username)}
+            to={paths.player(player)}
             data-testid={`recent-${player.username}`}
             className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-subtle"
           >
@@ -67,9 +67,9 @@ export const HomePage = () => {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const username = parseUsername(value);
-    setInvalid(username === null);
-    if (username) navigate(paths.player(username));
+    const player = parsePlayer(value, DEFAULT_SITE);
+    setInvalid(player === null);
+    if (player) navigate(paths.player(player));
   };
 
   return (

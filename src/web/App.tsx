@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes, useLocation } from "react-router";
 import { DEFAULT_SITE, siteSchema } from "../shared/player.ts";
 import { HomePage } from "./pages/HomePage.tsx";
+import { PastePage } from "./pages/PastePage.tsx";
 import { PlayerPage } from "./pages/PlayerPage.tsx";
 import { ReviewPage } from "./pages/ReviewPage.tsx";
 import { StatsPage } from "./pages/StatsPage.tsx";
@@ -14,6 +15,7 @@ const LegacyPlayer = () => {
 export const AppRoutes = () => (
   <Routes>
     <Route path="/" element={<HomePage />} />
+    <Route path="/paste" element={<PastePage />} />
     {siteSchema.options.flatMap((site) => [
       <Route key={site} path={`/p/${site}/:username`} element={<PlayerPage site={site} />} />,
       <Route
