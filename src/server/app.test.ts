@@ -225,10 +225,21 @@ describe("api", () => {
     expect(next.json().moves.map((move: { san: string }) => move.san)).toEqual(["Qh5"]);
   });
 
-  it("rejects an opening path that is not moves", async () => {
-    const response = await app.inject({ url: `${base}/openings?moves=e4,<script>` });
+  it.each([
+    ["a path that is not moves", "moves=e4,<script>"],
+    ["an unknown color", "color=x"],
+  ])("rejects %s", async (_case, query) => {
+    const response = await app.inject({ url: `${base}/openings?${query}` });
 
     expect(response.statusCode).toBe(400);
+  });
+
+  it("accepts promotions and long castling in the path", async () => {
+    const response = await app.inject({
+      url: `${base}/openings?color=b&moves=exd8%3DQ%2B,O-O-O%23`,
+    });
+
+    expect(response.json()).toEqual({ games: 0, moves: [] });
   });
 
   it("returns the sync summary", async () => {

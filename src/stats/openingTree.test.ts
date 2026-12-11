@@ -25,6 +25,15 @@ describe("sanMoves", () => {
   });
 });
 
+describe("sanMoves edge cases", () => {
+  it("drops nested variations, en passant marks and reads zero castling", () => {
+    const pgn =
+      "1. e4 (1. d4 (1. c4 c5) d5) 1... e5 2. exd6 e.p. 2... 0-0-0+ ; a note\n3. Nf3 *";
+
+    expect(sanMoves(pgn)).toEqual(["e4", "e5", "exd6", "O-O-O+", "Nf3"]);
+  });
+});
+
 describe("openingMoves", () => {
   const games = [
     asWhite("1. e4 e5 2. Nf3 1-0"),

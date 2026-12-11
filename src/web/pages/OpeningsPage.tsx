@@ -1,6 +1,6 @@
 import type { Color } from "chess.js";
 import { useParams, useSearchParams } from "react-router";
-import type { OpeningMove } from "../../shared/api.ts";
+import { type OpeningMove, openingsQuerySchema } from "../../shared/api.ts";
 import type { Player, Site } from "../../shared/player.ts";
 import { fenAfterSan } from "../chess.ts";
 import { BoardPanel } from "../components/BoardPanel.tsx";
@@ -44,15 +44,16 @@ const MoveRow = ({ move, onPick }: { move: OpeningMove; onPick: () => void }) =>
   </li>
 );
 
-const readColor = (value: string | null): Color => (value === "b" ? "b" : "w");
+const START = { color: "w", moves: [] } satisfies { color: Color; moves: string[] };
 
-const readMoves = (value: string | null) =>
-  (value ?? "").split(",").filter((move) => move !== "");
+const readPath = (params: URLSearchParams) => {
+  const parsed = openingsQuerySchema.safeParse(Object.fromEntries(params));
+  return parsed.success ? parsed.data : START;
+};
 
 const OpeningsPageFor = ({ player }: { player: Player }) => {
   const [params, setParams] = useSearchParams();
-  const color = readColor(params.get("color"));
-  const moves = readMoves(params.get("moves"));
+  const { color, moves } = readPath(params);
   const query = useOpenings(player, color, moves);
   const go = (nextColor: Color, nextMoves: string[]) =>
     setParams({ color: nextColor, moves: nextMoves.join(",") });
@@ -124,7 +125,7 @@ const OpeningsPageFor = ({ player }: { player: Player }) => {
               </p>
               {query.data.moves.length === 0 ? (
                 <p className="text-sm text-muted" data-testid="no-openings">
-                  {t.noOpenings}
+                  {query.data.games === 0 ? t.noOpenings : t.openingEnds}
                 </p>
               ) : (
                 <ul>

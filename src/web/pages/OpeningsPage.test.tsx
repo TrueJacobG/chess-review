@@ -10,6 +10,7 @@ const TREE: Record<string, OpeningNode> = {
   "w:": { games: 3, moves: [{ san: "e4", games: 3, wins: 2, draws: 0, losses: 1 }] },
   "w:e4": { games: 3, moves: [{ san: "c5", games: 2, wins: 1, draws: 0, losses: 1 }] },
   "b:": { games: 0, moves: [] },
+  "w:e4,c5": { games: 2, moves: [] },
 };
 
 const serveTree = () => {
@@ -54,5 +55,16 @@ describe("openings page", () => {
 
     expect(await screen.findByTestId("no-openings")).toBeVisible();
     expect(asked).toContain("b:");
+  });
+
+  it("says the games end here at a leaf", async () => {
+    serveTree();
+
+    renderApp("/p/chesscom/me/openings?color=w&moves=e4,c5");
+
+    expect(await screen.findByTestId("no-openings")).toHaveTextContent(
+      "The games end here.",
+    );
+    expect(screen.getByTestId("opening-games")).toHaveTextContent("2 games");
   });
 });

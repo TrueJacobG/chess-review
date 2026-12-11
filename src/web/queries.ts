@@ -127,7 +127,6 @@ export const useOpenings = (player: Player, color: Color, moves: string[]) =>
     queryKey: ["openings", player, color, moves],
     queryFn: () => fetchOpenings(player, color, moves),
     staleTime: STALE_MS,
-    placeholderData: keepPreviousData,
   });
 
 export const usePuzzles = (player: Player) =>
