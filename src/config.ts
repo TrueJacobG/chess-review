@@ -1,6 +1,12 @@
 import { availableParallelism } from "node:os";
 import { err, ok, type Result } from "./result.ts";
-import { parsePlayer } from "./shared/player.ts";
+import {
+  DEFAULT_SITE,
+  isSite,
+  parsePlayer,
+  SITE_NAME,
+  type Site,
+} from "./shared/player.ts";
 
 const VERSION = "0.1.0";
 const REPO_URL = "https://github.com/TrueJacobG/chess-review";
@@ -19,6 +25,7 @@ export type Config = {
   host: string;
   proxySecret: string | null;
   username: string | null;
+  site: Site;
   dbPath: string;
   databaseUrl: string | null;
   userAgent: string;
@@ -28,6 +35,7 @@ export type Config = {
 
 export type Flags = {
   username?: string | undefined;
+  site?: string | undefined;
   db?: string | undefined;
   contact?: string | undefined;
   engine?: string | undefined;
@@ -125,13 +133,17 @@ export const loadConfig = ({
   cpuCount = availableParallelism(),
 }: Input): Result<Config, string[]> => {
   const rawUsername = clean(flags.username) ?? clean(env.CHESS_REVIEW_USERNAME);
-  const player = rawUsername === undefined ? null : parsePlayer(rawUsername, "chesscom");
-  if (rawUsername !== undefined && player?.site !== "chesscom") {
+  const rawSite = clean(flags.site) ?? clean(env.CHESS_REVIEW_SITE) ?? DEFAULT_SITE;
+  if (!isSite(rawSite))
+    return err([`site must be chesscom or lichess, got "${rawSite}"`]);
+  const player = rawUsername === undefined ? null : parsePlayer(rawUsername, rawSite);
+  if (rawUsername !== undefined && player === null) {
     return err([
-      `username "${rawUsername}" is not a valid chess.com username (3-25 letters, digits, "_" or "-")`,
+      `username "${rawUsername}" is not a valid ${SITE_NAME[rawSite]} username (letters, digits, "_" or "-")`,
     ]);
   }
   const username = player?.username ?? null;
+  const site = player?.site ?? rawSite;
 
   const depth = integer({
     name: "depth",
@@ -194,6 +206,7 @@ export const loadConfig = ({
     host: host.value,
     proxySecret: proxySecret.value,
     username,
+    site,
     dbPath: clean(flags.db) ?? clean(env.CHESS_REVIEW_DB) ?? "data/chess-review.db",
     databaseUrl: database.value,
     userAgent: userAgent(clean(flags.contact) ?? clean(env.CHESS_REVIEW_CONTACT)),

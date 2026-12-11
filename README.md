@@ -1,6 +1,6 @@
 # chess-review
 
-Review your own chess.com games on your own machine. Download your history once, analyze it with Stockfish, and see where you lose points. No account, no upload, no cloud: your games stay in a SQLite file next to the project.
+Review your own chess.com or Lichess games on your own machine. Download your history once, analyze it with Stockfish, and see where you lose points. No account, no upload, no cloud: your games stay in a SQLite file next to the project.
 
 Try it without installing anything at [chess.jakub.gradzewi.cz](https://chess.jakub.gradzewi.cz). The hosted version runs Stockfish in your browser, so the analysis uses your own CPU.
 
@@ -10,7 +10,7 @@ Try it without installing anything at [chess.jakub.gradzewi.cz](https://chess.ja
 
 | | Status |
 |---|---|
-| Download your full chess.com history into a local database | Available |
+| Download your full chess.com or Lichess history into a local database | Available |
 | Re-sync that only fetches new games | Available |
 | Per-move review with Stockfish (best, inaccuracy, mistake, blunder) and accuracy per game | Available |
 | Local web view with board, eval graph and hints | Available |
@@ -21,7 +21,7 @@ Try it without installing anything at [chess.jakub.gradzewi.cz](https://chess.ja
 
 - [Node.js](https://nodejs.org) 22 or newer
 - [pnpm](https://pnpm.io)
-- A chess.com account (public profile, no password needed)
+- A chess.com or Lichess account (public profile, no password needed)
 - [Stockfish](https://stockfishchess.org/download/) for analysis. macOS: `brew install stockfish`. Ubuntu: `sudo apt install stockfish`. Windows: download it and pass `--engine <path>`.
 
 ## Quick start
@@ -37,6 +37,7 @@ You can also paste your profile link:
 
 ```bash
 pnpm sync https://www.chess.com/member/<your-username>
+pnpm sync https://lichess.org/@/<your-username>
 ```
 
 The first run walks through every month of your history, one request at a time, and prints progress. Run it again whenever you want fresh games. Past months are skipped, and the current month is refetched until it is safely complete.
@@ -63,7 +64,7 @@ Finally, open the web view:
 pnpm start
 ```
 
-This builds the UI and serves it at http://127.0.0.1:4173. Search any chess.com username or pick one of your recent players. Opening a player shows their games right away and checks chess.com for new ones in the background. Filter by time control, result, color, analysis or opponent; more games load as you scroll. Open a game to step through it with the arrow keys (Home and End jump to the ends, F flips the board), jump to your previous or next inaccuracy, mistake or blunder, and see the engine's better move as an arrow. "Play engine line" steps through the engine's suggestion on the board; Esc returns to the game. An evaluation bar sits next to the board and a summary counts each side's move quality. Drag a piece on any position, or press "Play from better move" on a mistake, to explore the position freely: you move both sides, Stockfish shows the evaluation and its suggested move at depth 14, "Play engine move" plays that suggestion, and Undo (one move), Reset and Esc take you back. A game that was not analyzed yet starts a quick Stockfish pass at depth 12 right away: you can step through the moves while a progress bar and the evaluation graph fill in. "Analyze deeper" redoes it at the configured depth. "Analyze last 10" on the player page queues the newest unanalyzed games. Stockfish works on one game at a time; the game you are looking at goes first, and leaving the page does not stop it. "Or paste a game in PGN" on the home page reviews any standard game you paste, from any site, at depth 14. Pick the side you played; nothing is saved, so leaving the page drops the review. Each player has a Stats page with the same numbers as `pnpm stats` and a rating chart. `pnpm start <your-username>` prints a link straight to your games. The server listens on localhost only.
+This builds the UI and serves it at http://127.0.0.1:4173. Pick chess.com or Lichess, then search any username or pick one of your recent players. Opening a player shows their games right away and checks the site for new ones in the background. Filter by time control, result, color, analysis or opponent; more games load as you scroll. Open a game to step through it with the arrow keys (Home and End jump to the ends, F flips the board), jump to your previous or next inaccuracy, mistake or blunder, and see the engine's better move as an arrow. "Play engine line" steps through the engine's suggestion on the board; Esc returns to the game. An evaluation bar sits next to the board and a summary counts each side's move quality. Drag a piece on any position, or press "Play from better move" on a mistake, to explore the position freely: you move both sides, Stockfish shows the evaluation and its suggested move at depth 14, "Play engine move" plays that suggestion, and Undo (one move), Reset and Esc take you back. A game that was not analyzed yet starts a quick Stockfish pass at depth 12 right away: you can step through the moves while a progress bar and the evaluation graph fill in. "Analyze deeper" redoes it at the configured depth. "Analyze last 10" on the player page queues the newest unanalyzed games. Stockfish works on one game at a time; the game you are looking at goes first, and leaving the page does not stop it. "Or paste a game in PGN" on the home page reviews any standard game you paste, from any site, at depth 14. Pick the side you played; nothing is saved, so leaving the page drops the review. Each player has a Stats page with the same numbers as `pnpm stats` and a rating chart. `pnpm start <your-username>` prints a link straight to your games. The server listens on localhost only.
 
 For UI development run `pnpm serve` in one terminal and `pnpm dev:web` in another. The dev server proxies `/api` to the first.
 
@@ -73,7 +74,8 @@ Everything has a default. Override it with a flag or an environment variable. Fl
 
 | Setting | Flag | Environment variable | Default |
 |---|---|---|---|
-| chess.com username or profile link | first argument | `CHESS_REVIEW_USERNAME` | required, except for `serve` |
+| Username or profile link | first argument | `CHESS_REVIEW_USERNAME` | required, except for `serve` |
+| Site (`chesscom` or `lichess`); a profile link picks it | `--site <site>` | `CHESS_REVIEW_SITE` | `chesscom` |
 | Database file | `--db <path>` | `CHESS_REVIEW_DB` | `data/chess-review.db` |
 | Postgres instead of SQLite | none | `CHESS_REVIEW_DATABASE_URL` (`postgres://user:password@host:5432/db`) | none, uses the SQLite file |
 | Hosted mode: browser engine, device cookies, rate limits | none | `CHESS_REVIEW_MODE=hosted` | `local` |
@@ -88,7 +90,7 @@ Everything has a default. Override it with a flag or an environment variable. Fl
 
 `analyze` also takes `--last <n>`, `--all`, `--uuid <id>` and `--force` (redo games already analyzed). Games analyzed at a lower depth than you ask for are redone automatically.
 
-chess.com asks API users to identify themselves. The default User-Agent names this project. If you sync often, add `--contact` with your email or site so chess.com can reach you.
+chess.com and Lichess ask API users to identify themselves. The default User-Agent names this project. If you sync often, add `--contact` with your email or site so they can reach you.
 
 To avoid retyping your username, put it in a `.env` file and run with Node's env loader:
 
@@ -103,12 +105,13 @@ The database URL has no flag on purpose: a password in a command line shows up i
 
 ## How syncing works
 
-- Data comes from the [chess.com Published-Data API](https://www.chess.com/news/view/published-data-api). It needs no key and only serves public data.
-- Requests run one at a time. chess.com does not rate limit serial access, so a full history sync stays polite.
+- Data comes from the [chess.com Published-Data API](https://www.chess.com/news/view/published-data-api) or the [Lichess game export](https://lichess.org/api#tag/Games/operation/apiGamesUser). Neither needs a key and both serve only public data.
+- Requests run one at a time, which both sites allow. Lichess games are fetched one calendar month at a time, from the month the account was created.
+- Lichess speeds fold into the four time controls: UltraBullet counts as bullet, classical as rapid and correspondence as daily.
 - Standard chess only. Variants such as chess960 or bughouse are skipped and counted.
-- Games are stored once by their chess.com id. Syncing again updates a game in place, for example when chess.com later adds its accuracy numbers.
+- Games are stored once by their site id. Syncing again updates a game in place, for example when the site later adds its accuracy numbers.
 - A month counts as complete once it was fetched at least two days after it ended. Anything earlier is fetched again next time, so late-arriving games are not lost.
-- If chess.com answers 429 (too many requests) the sync stops, keeps every month it finished, and resumes from there next run.
+- If the site answers 429 (too many requests) the sync stops, keeps every month it finished, and resumes from there next run.
 
 ## How analysis works
 
@@ -129,7 +132,7 @@ Move-level stats only cover games you analyzed. Run `pnpm analyze <username> --a
 
 ## Privacy
 
-Nothing leaves your machine except requests to `api.chess.com` for the username you give. There is no telemetry. The database lives wherever `--db` points and is git-ignored by default.
+Nothing leaves your machine except requests to `api.chess.com` or `lichess.org` for the username you give. There is no telemetry. The database lives wherever `--db` points and is git-ignored by default.
 
 ## Hosted mode
 
@@ -153,15 +156,15 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). AI coding agents should start with [AGEN
 | Method | Path | Returns |
 |---|---|---|
 | GET | `/api/players` | recently synced players, most recently active first |
-| GET | `/api/players/:username/games` | one page of the player's games, newest first. Query: `offset`, `limit` (max 100), `timeClass`, `result`, `color`, `analyzed` (`yes`/`no`), `opponent` |
-| GET | `/api/players/:username/games/:uuid` | one game and its review, or `review: null` |
-| POST | `/api/players/:username/games/:uuid/analyze` | queues the game in front (`?depth=deep` for the configured depth, quick depth 12 otherwise) and returns the game with its `analysis` progress |
-| POST | `/api/players/:username/analyze?last=10` | queues the newest unanalyzed games, at most 50 |
-| GET | `/api/players/:username/stats` | openings, phases, time trouble, rating trend |
-| POST | `/api/players/:username/sync` | downloads new games from chess.com, at most once per 10 minutes per player unless `?force=true` |
+| GET | `/api/players/:site/:username/games` | one page of the player's games, newest first. Query: `offset`, `limit` (max 100), `timeClass`, `result`, `color`, `analyzed` (`yes`/`no`), `opponent` |
+| GET | `/api/players/:site/:username/games/:uuid` | one game and its review, or `review: null` |
+| POST | `/api/players/:site/:username/games/:uuid/analyze` | queues the game in front (`?depth=deep` for the configured depth, quick depth 12 otherwise) and returns the game with its `analysis` progress |
+| POST | `/api/players/:site/:username/analyze?last=10` | queues the newest unanalyzed games, at most 50 |
+| GET | `/api/players/:site/:username/stats` | openings, phases, time trouble, rating trend |
+| POST | `/api/players/:site/:username/sync` | downloads new games from chess.com or Lichess, at most once per 10 minutes per player unless `?force=true` |
 
 Errors are `application/problem+json` with a `type` like `urn:chess-review:engine-missing`.
 
 ## License
 
-[MIT](LICENSE). This project is not affiliated with or endorsed by chess.com.
+[MIT](LICENSE). This project is not affiliated with or endorsed by chess.com or Lichess.
