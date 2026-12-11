@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-query";
 import type { GameDetail, GamesPage } from "../shared/api.ts";
 import type { Player } from "../shared/player.ts";
+import { track } from "./analytics.ts";
 import {
   analyzeGame,
   analyzeLatest,
@@ -65,6 +66,7 @@ export const useAnalyze = (player: Player, uuid: string) => {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (deep: boolean) => analyzeGame(player, uuid, deep),
+    onMutate: () => track("analyze_game", "review"),
     onSuccess: (detail) => {
       client.setQueryData(["game", player, uuid], detail);
       return client.invalidateQueries({ queryKey: gamesKey(player) });
@@ -100,6 +102,7 @@ export const useRefresh = (player: Player) => {
   const afterSync = useAfterSync(player);
   return useMutation({
     mutationFn: () => syncGames(player, true),
+    onMutate: () => track("sync", "player"),
     onSuccess: (summary) => {
       client.setQueryData(["sync", player], summary);
       return afterSync();
@@ -111,6 +114,7 @@ export const useAnalyzeLatest = (player: Player) => {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (last: number) => analyzeLatest(player, last),
+    onMutate: () => track("analyze_latest", "player"),
     onSuccess: () => client.invalidateQueries({ queryKey: gamesKey(player) }),
   });
 };

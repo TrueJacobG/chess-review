@@ -96,3 +96,15 @@ export const moveReviews = sqliteTable(
     ),
   ],
 );
+
+export const events = sqliteTable(
+  "events",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    deviceId: text("device_id").notNull(),
+    name: text("name").notNull(),
+    page: text("page").notNull(),
+    at: text("at").notNull(),
+  },
+  (table) => [index("events_at_idx").on(table.at)],
+);

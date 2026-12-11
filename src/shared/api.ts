@@ -148,6 +148,18 @@ export const reviewUploadSchema = z.object({
 
 export const appConfigSchema = z.object({ mode: z.enum(["local", "hosted"]) });
 
+export const usageEventSchema = z.strictObject({
+  name: z.enum([
+    "page_view",
+    "sync",
+    "analyze_game",
+    "analyze_latest",
+    "explore",
+    "paste_review",
+  ]),
+  page: z.enum(["home", "paste", "player", "stats", "review"]),
+});
+
 export const syncSummarySchema = z.object({
   monthsFetched: z.number(),
   gamesStored: z.number(),
@@ -210,3 +222,4 @@ export type PositionEvalDto = z.infer<typeof positionEvalSchema>;
 export type EngineLineDto = z.infer<typeof engineLineSchema>;
 export type ReviewUpload = z.infer<typeof reviewUploadSchema>;
 export type AppConfig = z.infer<typeof appConfigSchema>;
+export type UsageEvent = z.infer<typeof usageEventSchema>;

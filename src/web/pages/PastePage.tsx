@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import type { ParsedGame } from "../../analysis/parseGame.ts";
 import type { Color } from "../../analysis/types.ts";
 import type { GameDetail } from "../../shared/api.ts";
+import { track } from "../analytics.ts";
 import { evaluatePosition } from "../api.ts";
 import { Progress } from "../components/Progress.tsx";
 import { ReviewView } from "../components/ReviewView.tsx";
@@ -114,6 +115,7 @@ const useReview = () => {
       setState({ kind: "failed", message: PASTE_ERRORS[game.error] });
       return;
     }
+    track("paste_review", "paste");
     controller.current?.abort();
     const current = new AbortController();
     controller.current = current;

@@ -22,6 +22,13 @@
       "when": 1796997932242,
       "tag": "0002_typical_barracuda",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797005242664,
+      "tag": "0003_curious_microbe",
+      "breakpoints": true
     }
   ]
 }
