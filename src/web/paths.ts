@@ -9,5 +9,6 @@ export const paths = {
   player,
   stats: (who: Player) => `${player(who)}/stats`,
   puzzles: (who: Player) => `${player(who)}/puzzles`,
+  openings: (who: Player) => `${player(who)}/openings`,
   game: (who: Player, uuid: string) => `${player(who)}/games/${encodeURIComponent(uuid)}`,
 };

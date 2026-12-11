@@ -226,6 +226,13 @@ const Actions = ({ player }: { player: Player }) => {
           {t.statsLink}
         </Link>
         <Link
+          to={paths.openings(player)}
+          data-testid="openings-link"
+          className={buttonClass()}
+        >
+          {t.openingsLink}
+        </Link>
+        <Link
           to={paths.puzzles(player)}
           data-testid="puzzles-link"
           className={buttonClass()}

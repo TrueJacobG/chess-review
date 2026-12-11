@@ -143,6 +143,16 @@ export const t = {
   review: "Review",
   statsLink: "Stats",
   puzzlesLink: "Puzzles",
+  openingsLink: "Openings",
+  openingTreeTitle: (username: string) => `Openings of ${username}`,
+  openingsIntro:
+    "Every game you played from the start position, move by move. Pick a move to go deeper.",
+  asColor: { w: "As white", b: "As black" },
+  openingStart: "Start",
+  openingGames: (n: number) => `${n} ${n === 1 ? "game" : "games"} reach this position`,
+  noOpenings: "No games reach this position.",
+  openingScore: (wins: number, draws: number, losses: number) =>
+    `${wins} won, ${draws} drawn, ${losses} lost`,
   puzzlesTitle: (username: string) => `Puzzles from ${username}'s games`,
   puzzlesIntro:
     "Positions where you made a mistake or a blunder. Find the move Stockfish preferred.",

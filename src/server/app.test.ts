@@ -214,6 +214,23 @@ describe("api", () => {
     await app.close();
   });
 
+  it("walks the player's openings move by move", async () => {
+    const first = await app.inject({ url: `${base}/openings?color=w` });
+    const next = await app.inject({ url: `${base}/openings?color=w&moves=e4,e5` });
+
+    expect(first.json()).toEqual({
+      games: 2,
+      moves: [{ san: "e4", games: 2, wins: 2, draws: 0, losses: 0 }],
+    });
+    expect(next.json().moves.map((move: { san: string }) => move.san)).toEqual(["Qh5"]);
+  });
+
+  it("rejects an opening path that is not moves", async () => {
+    const response = await app.inject({ url: `${base}/openings?moves=e4,<script>` });
+
+    expect(response.statusCode).toBe(400);
+  });
+
   it("returns the sync summary", async () => {
     const response = await app.inject({ method: "POST", url: `${base}/sync` });
 

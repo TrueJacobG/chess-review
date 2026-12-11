@@ -23,6 +23,7 @@ import {
   type GameDetail,
   gamesQuerySchema,
   type LineMove,
+  openingsQuerySchema,
   reviewUploadSchema,
   type SyncSummaryDto,
   usageEventSchema,
@@ -30,6 +31,7 @@ import {
 import { isSite, type Player, parsePlayer } from "../shared/player.ts";
 import { computeStats } from "../stats/computeStats.ts";
 import { loadReviews } from "../stats/loadReviews.ts";
+import { openingMoves } from "../stats/openingTree.ts";
 import { puzzlesFrom } from "../stats/puzzles.ts";
 import type { ClientError } from "../sync/source.ts";
 import { buildHistory, pageOf } from "./history.ts";
@@ -315,6 +317,19 @@ export const createApp = (deps: AppDeps) => {
       return {
         puzzles: puzzlesFrom(games, reviews, player.username).slice(0, MAX_PUZZLES),
       };
+    },
+  );
+
+  app.get<PlayerParams>(
+    "/api/players/:site/:username/openings",
+    async (request, reply) => {
+      const player = playerOf(request.params);
+      if (!player) return invalidUsername(reply);
+      const query = openingsQuerySchema.safeParse(request.query);
+      if (!query.success)
+        return problem(reply, 400, "invalid-query", "Invalid opening path");
+      const games = await deps.games.listGames(player);
+      return openingMoves(games, player.username, query.data.color, query.data.moves);
     },
   );
 

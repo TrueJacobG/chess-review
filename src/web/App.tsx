@@ -4,6 +4,7 @@ import { DEFAULT_SITE, siteSchema } from "../shared/player.ts";
 import { pageOf, track } from "./analytics.ts";
 import { ConsentBanner } from "./components/ConsentBanner.tsx";
 import { HomePage } from "./pages/HomePage.tsx";
+import { OpeningsPage } from "./pages/OpeningsPage.tsx";
 import { PastePage } from "./pages/PastePage.tsx";
 import { PlayerPage } from "./pages/PlayerPage.tsx";
 import { PuzzlesPage } from "./pages/PuzzlesPage.tsx";
@@ -39,6 +40,11 @@ export const AppRoutes = () => {
             key={`${site}-stats`}
             path={`/p/${site}/:username/stats`}
             element={<StatsPage site={site} />}
+          />,
+          <Route
+            key={`${site}-openings`}
+            path={`/p/${site}/:username/openings`}
+            element={<OpeningsPage site={site} />}
           />,
           <Route
             key={`${site}-puzzles`}

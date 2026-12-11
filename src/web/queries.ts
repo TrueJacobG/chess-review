@@ -6,6 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import type { Color } from "chess.js";
 import type { GameDetail, GamesPage } from "../shared/api.ts";
 import type { Player } from "../shared/player.ts";
 import { track } from "./analytics.ts";
@@ -15,6 +16,7 @@ import {
   evaluatePosition,
   fetchGame,
   fetchGames,
+  fetchOpenings,
   fetchPuzzles,
   fetchRecentPlayers,
   fetchStats,
@@ -119,6 +121,14 @@ export const useAnalyzeLatest = (player: Player) => {
     onSuccess: () => client.invalidateQueries({ queryKey: gamesKey(player) }),
   });
 };
+
+export const useOpenings = (player: Player, color: Color, moves: string[]) =>
+  useQuery({
+    queryKey: ["openings", player, color, moves],
+    queryFn: () => fetchOpenings(player, color, moves),
+    staleTime: STALE_MS,
+    placeholderData: keepPreviousData,
+  });
 
 export const usePuzzles = (player: Player) =>
   useQuery({

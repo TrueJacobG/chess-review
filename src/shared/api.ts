@@ -160,6 +160,30 @@ export const puzzlesSchema = z.object({ puzzles: z.array(puzzleSchema) });
 
 export const appConfigSchema = z.object({ mode: z.enum(["local", "hosted"]) });
 
+const sanSchema = z.string().regex(/^[KQRBNa-hO1-8x=+#-]{2,7}$/);
+
+export const openingsQuerySchema = z.object({
+  color: colorSchema.default("w"),
+  moves: z
+    .string()
+    .default("")
+    .transform((moves) => moves.split(",").filter((move) => move !== ""))
+    .pipe(z.array(sanSchema).max(40)),
+});
+
+export const openingMoveSchema = z.object({
+  san: z.string(),
+  games: z.number(),
+  wins: z.number(),
+  draws: z.number(),
+  losses: z.number(),
+});
+
+export const openingNodeSchema = z.object({
+  games: z.number(),
+  moves: z.array(openingMoveSchema),
+});
+
 export const usageEventSchema = z.strictObject({
   name: z.enum([
     "page_view",
@@ -169,7 +193,7 @@ export const usageEventSchema = z.strictObject({
     "explore",
     "paste_review",
   ]),
-  page: z.enum(["home", "paste", "player", "stats", "puzzles", "review"]),
+  page: z.enum(["home", "paste", "player", "stats", "puzzles", "openings", "review"]),
 });
 
 export const syncSummarySchema = z.object({
@@ -236,3 +260,5 @@ export type ReviewUpload = z.infer<typeof reviewUploadSchema>;
 export type AppConfig = z.infer<typeof appConfigSchema>;
 export type Puzzle = z.infer<typeof puzzleSchema>;
 export type UsageEvent = z.infer<typeof usageEventSchema>;
+export type OpeningMove = z.infer<typeof openingMoveSchema>;
+export type OpeningNode = z.infer<typeof openingNodeSchema>;
