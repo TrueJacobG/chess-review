@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useParams } from "react-router";
 import type { GameDetail } from "../../shared/api.ts";
+import type { Player, Site } from "../../shared/player.ts";
 import { PendingView } from "../components/PendingView.tsx";
 import { Progress } from "../components/Progress.tsx";
 import { ReviewView } from "../components/ReviewView.tsx";
@@ -48,9 +49,9 @@ const Deeper = ({ detail, analyze }: { detail: GameDetail; analyze: Analyze }) =
   );
 };
 
-const ReviewPageFor = ({ username, uuid }: { username: string; uuid: string }) => {
-  const query = useGame(username, uuid);
-  const analyze = useAnalyze(username, uuid);
+const ReviewPageFor = ({ player, uuid }: { player: Player; uuid: string }) => {
+  const query = useGame(player, uuid);
+  const analyze = useAnalyze(player, uuid);
   const started = useRef(false);
   const detail = query.data;
   const startQuick = needsQuickAnalysis(detail);
@@ -66,7 +67,7 @@ const ReviewPageFor = ({ username, uuid }: { username: string; uuid: string }) =
   return (
     <Shell
       crumbs={[
-        { label: username, to: paths.player(username) },
+        { label: player.username, to: paths.player(player) },
         { label: game ? t.versus(game.opponent) : t.loading },
       ]}
     >
@@ -123,9 +124,13 @@ const ReviewPageFor = ({ username, uuid }: { username: string; uuid: string }) =
   );
 };
 
-export const ReviewPage = () => {
+export const ReviewPage = ({ site }: { site: Site }) => {
   const { username, uuid } = useParams();
   return username && uuid ? (
-    <ReviewPageFor key={`${username}/${uuid}`} username={username} uuid={uuid} />
+    <ReviewPageFor
+      key={`${site}/${username}/${uuid}`}
+      player={{ site, username }}
+      uuid={uuid}
+    />
   ) : null;
 };

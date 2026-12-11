@@ -5,6 +5,7 @@ import { openStores } from "../db/openStores.ts";
 import { createEngine } from "../engine/engine.ts";
 import { createEngineProvider } from "../engine/engineProvider.ts";
 import { spawnTransport } from "../engine/spawnTransport.ts";
+import { err } from "../result.ts";
 import { createApp, defaultStaticDir } from "../server/app.ts";
 import { syncPlayer } from "../sync/syncPlayer.ts";
 import { parseServeCli } from "./shared.ts";
@@ -42,7 +43,10 @@ export const runServe = async (args: string[]): Promise<number> => {
     engine,
     depth: engineConfig.depth,
     now,
-    sync: (player) => syncPlayer({ client, store: games, now }, player),
+    sync: async (player) =>
+      player.site === "chesscom"
+        ? syncPlayer({ client, store: games, now }, player.username)
+        : err("not-found"),
     staticDir: defaultStaticDir(fileURLToPath(new URL("../..", import.meta.url))),
     ...(mode === "hosted" ? { hosted: { newDeviceId: randomUUID, proxySecret } } : {}),
   });
@@ -57,7 +61,9 @@ export const runServe = async (args: string[]): Promise<number> => {
 
   await app.listen({ host, port });
   const url = `http://${host}:${port}`;
-  console.log(`chess-review is running at ${username ? `${url}/p/${username}` : url}`);
+  console.log(
+    `chess-review is running at ${username ? `${url}/p/chesscom/${username}` : url}`,
+  );
   console.log("Press Ctrl+C to stop.");
   return 0;
 };

@@ -27,7 +27,7 @@ import {
   reviewUploadSchema,
   type SyncSummaryDto,
 } from "../shared/api.ts";
-import { parseUsername } from "../shared/username.ts";
+import { isSite, type Player, parsePlayer } from "../shared/player.ts";
 import { computeStats } from "../stats/computeStats.ts";
 import { loadReviews } from "../stats/loadReviews.ts";
 import { buildHistory, pageOf } from "./history.ts";
@@ -48,13 +48,19 @@ export type AppDeps = {
   engine: EngineProvider;
   depth: number;
   now: () => Date;
-  sync: (username: string) => Promise<Result<SyncSummaryDto, ClientError>>;
+  sync: (player: Player) => Promise<Result<SyncSummaryDto, ClientError>>;
   staticDir?: string;
   hosted?: HostedDeps;
 };
 
-type PlayerParams = { Params: { username: string } };
-type GameParams = { Params: { username: string; uuid: string } };
+type PlayerParams = { Params: { site: string; username: string } };
+type GameParams = { Params: { site: string; username: string; uuid: string } };
+
+const playerOf = ({ site, username }: { site: string; username: string }) => {
+  if (!isSite(site)) return null;
+  const player = parsePlayer(username, site);
+  return player?.site === site ? player : null;
+};
 
 const RECENT_PLAYERS = 20;
 const QUICK_DEPTH = 12;
@@ -123,11 +129,11 @@ export const createApp = (deps: AppDeps) => {
     problem(reply, 400, "invalid-review", "The evaluations do not fit this game");
 
   const invalidUsername = (reply: FastifyReply) =>
-    problem(reply, 400, "invalid-username", "Not a valid chess.com username");
+    problem(reply, 400, "invalid-username", "Not a valid username");
 
-  const findGame = async (username: string, uuid: string): Promise<Game | null> => {
+  const findGame = async (player: Player, uuid: string): Promise<Game | null> => {
     const game = await deps.games.getGame(uuid);
-    return game && colorOf(game, username) ? game : null;
+    return game?.site === player.site && colorOf(game, player.username) ? game : null;
   };
 
   const detailOf = async (
@@ -177,42 +183,48 @@ export const createApp = (deps: AppDeps) => {
 
   app.get("/api/players", async (request) => ({
     players: (await deps.games.recentPlayers(request.deviceId, RECENT_PLAYERS)).map(
-      (player) => ({
-        ...player,
-        lastActiveAt: player.lastActiveAt.toISOString(),
+      (recent) => ({
+        ...recent,
+        lastActiveAt: recent.lastActiveAt.toISOString(),
       }),
     ),
   }));
 
-  app.get<PlayerParams>("/api/players/:username/games", async (request, reply) => {
-    const username = parseUsername(request.params.username);
-    if (!username) return invalidUsername(reply);
+  app.get<PlayerParams>("/api/players/:site/:username/games", async (request, reply) => {
+    const player = playerOf(request.params);
+    if (!player) return invalidUsername(reply);
+    const { username } = player;
     const query = gamesQuerySchema.safeParse(request.query);
     if (!query.success) return problem(reply, 400, "invalid-query", "Invalid filters");
     const history = buildHistory(
-      await deps.games.listGames(username),
+      await deps.games.listGames(player),
       username,
       await deps.reviews.reviewedGames(request.deviceId),
     ).map((summary) => ({ ...summary, analysis: analysisOf(summary.uuid) }));
     return { username, ...pageOf(history, query.data) };
   });
 
-  app.get<GameParams>("/api/players/:username/games/:uuid", async (request, reply) => {
-    const username = parseUsername(request.params.username);
-    if (!username) return invalidUsername(reply);
-    const game = await findGame(username, request.params.uuid);
-    const detail = game ? await detailOf(game, username, request.deviceId) : null;
-    if (!detail) return problem(reply, 404, "game-not-found", "Game not found");
-    return detail;
-  });
+  app.get<GameParams>(
+    "/api/players/:site/:username/games/:uuid",
+    async (request, reply) => {
+      const player = playerOf(request.params);
+      if (!player) return invalidUsername(reply);
+      const { username } = player;
+      const game = await findGame(player, request.params.uuid);
+      const detail = game ? await detailOf(game, username, request.deviceId) : null;
+      if (!detail) return problem(reply, 404, "game-not-found", "Game not found");
+      return detail;
+    },
+  );
 
   if (!deps.hosted) {
     app.post<GameParams & { Querystring: { depth?: string } }>(
-      "/api/players/:username/games/:uuid/analyze",
+      "/api/players/:site/:username/games/:uuid/analyze",
       async (request, reply) => {
-        const username = parseUsername(request.params.username);
-        if (!username) return invalidUsername(reply);
-        const game = await findGame(username, request.params.uuid);
+        const player = playerOf(request.params);
+        if (!player) return invalidUsername(reply);
+        const { username } = player;
+        const game = await findGame(player, request.params.uuid);
         if (!game) return problem(reply, 404, "game-not-found", "Game not found");
         const depth = request.query.depth === "deep" ? depths.deep : depths.quick;
         const reviewedDepth =
@@ -223,16 +235,17 @@ export const createApp = (deps: AppDeps) => {
     );
 
     app.post<PlayerParams & { Querystring: { last?: string } }>(
-      "/api/players/:username/analyze",
+      "/api/players/:site/:username/analyze",
       async (request, reply) => {
-        const username = parseUsername(request.params.username);
-        if (!username) return invalidUsername(reply);
+        const player = playerOf(request.params);
+        if (!player) return invalidUsername(reply);
+        const { username } = player;
         const last = Number(request.query.last ?? "10");
         if (!Number.isInteger(last) || last < 1 || last > BATCH_MAX) {
           return problem(reply, 400, "invalid-query", "Invalid batch size");
         }
         const reviewed = await deps.reviews.reviewedGames(request.deviceId);
-        const pending = (await deps.games.listGames(username))
+        const pending = (await deps.games.listGames(player))
           .toReversed()
           .filter((game) => !reviewed.has(game.uuid) && analysisOf(game.uuid) === null)
           .slice(0, last);
@@ -246,13 +259,14 @@ export const createApp = (deps: AppDeps) => {
 
   if (deps.hosted) {
     app.post<GameParams>(
-      "/api/players/:username/games/:uuid/review",
+      "/api/players/:site/:username/games/:uuid/review",
       async (request, reply) => {
-        const username = parseUsername(request.params.username);
-        if (!username) return invalidUsername(reply);
+        const player = playerOf(request.params);
+        if (!player) return invalidUsername(reply);
+        const { username } = player;
         const body = reviewUploadSchema.safeParse(request.body);
         if (!body.success) return invalidReview(reply);
-        const game = await findGame(username, request.params.uuid);
+        const game = await findGame(player, request.params.uuid);
         if (!game) return problem(reply, 404, "game-not-found", "Game not found");
         const review = reviewFromEvals(game.pgn, body.data.positions);
         if (!review.ok) return invalidReview(reply);
@@ -266,21 +280,22 @@ export const createApp = (deps: AppDeps) => {
     );
   }
 
-  app.get<PlayerParams>("/api/players/:username/stats", async (request, reply) => {
-    const username = parseUsername(request.params.username);
-    if (!username) return invalidUsername(reply);
-    const games = await deps.games.listGames(username);
+  app.get<PlayerParams>("/api/players/:site/:username/stats", async (request, reply) => {
+    const player = playerOf(request.params);
+    if (!player) return invalidUsername(reply);
+    const { username } = player;
+    const games = await deps.games.listGames(player);
     const reviews = await loadReviews(games, deps.reviews, request.deviceId);
     return computeStats({ username, games, reviews });
   });
 
   app.post<PlayerParams & { Querystring: { force?: string } }>(
-    "/api/players/:username/sync",
+    "/api/players/:site/:username/sync",
     async (request, reply) => {
-      const username = parseUsername(request.params.username);
-      if (!username) return invalidUsername(reply);
-      await deps.games.touchPlayer(request.deviceId, username, deps.now());
-      const result = await scheduler.run(username, request.query.force === "true");
+      const player = playerOf(request.params);
+      if (!player) return invalidUsername(reply);
+      await deps.games.touchPlayer(request.deviceId, player, deps.now());
+      const result = await scheduler.run(player, request.query.force === "true");
       if (!result.ok) {
         const status = result.error === "not-found" ? 404 : 502;
         return problem(reply, status, `sync-${result.error}`, "Sync failed");

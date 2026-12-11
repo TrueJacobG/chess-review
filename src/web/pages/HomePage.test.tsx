@@ -10,6 +10,7 @@ const recents = (usernames: string[]) =>
   http.get("*/api/players", () =>
     HttpResponse.json({
       players: usernames.map((username) => ({
+        site: "chesscom",
         username,
         games: 3,
         lastActiveAt: "2026-12-01T00:00:00.000Z",
@@ -19,7 +20,7 @@ const recents = (usernames: string[]) =>
 
 const playerPage = () =>
   server.use(
-    http.get("*/api/players/:username/games", ({ params }) =>
+    http.get("*/api/players/:site/:username/games", ({ params }) =>
       HttpResponse.json({
         username: String(params.username),
         games: [],
@@ -27,7 +28,7 @@ const playerPage = () =>
         nextOffset: null,
       }),
     ),
-    http.post("*/api/players/:username/sync", () =>
+    http.post("*/api/players/:site/:username/sync", () =>
       HttpResponse.json({ monthsFetched: 0, gamesStored: 0, gamesSkipped: 0 }),
     ),
   );
@@ -39,7 +40,7 @@ describe("home page", () => {
     const user = userEvent.setup();
     renderApp();
 
-    await user.click(await screen.findByTestId("recent-Rival"));
+    await user.click(await screen.findByTestId("recent-chesscom-Rival"));
 
     expect(await screen.findByRole("heading", { name: "Rival" })).toBeVisible();
   });
@@ -60,12 +61,12 @@ describe("home page", () => {
     server.use(recents(["Player", "Rival"]));
     const user = userEvent.setup();
     renderApp();
-    await screen.findByTestId("recent-Player");
+    await screen.findByTestId("recent-chesscom-Player");
 
     await user.type(screen.getByTestId("player-search"), "riv");
 
-    expect(screen.queryByTestId("recent-Player")).not.toBeInTheDocument();
-    expect(screen.getByTestId("recent-Rival")).toBeInTheDocument();
+    expect(screen.queryByTestId("recent-chesscom-Player")).not.toBeInTheDocument();
+    expect(screen.getByTestId("recent-chesscom-Rival")).toBeInTheDocument();
   });
 
   it("opens any username from a profile link", async () => {

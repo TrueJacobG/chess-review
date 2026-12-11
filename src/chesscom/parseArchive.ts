@@ -30,6 +30,7 @@ export type Archive = { games: Game[]; skipped: number };
 
 const toGame = (raw: z.infer<typeof standardGame>): Game => ({
   uuid: raw.uuid,
+  site: "chesscom",
   url: raw.url,
   playedAt: new Date(raw.end_time * 1000).toISOString(),
   timeControl: raw.time_control,

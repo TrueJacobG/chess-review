@@ -1,3 +1,5 @@
+import type { Site } from "../shared/player.ts";
+
 export type Side = {
   username: string;
   rating: number;
@@ -6,6 +8,7 @@ export type Side = {
 
 export type Game = {
   uuid: string;
+  site: Site;
   url: string;
   playedAt: string;
   timeControl: string;

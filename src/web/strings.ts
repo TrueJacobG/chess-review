@@ -23,6 +23,7 @@ export const t = {
     "Stockfish runs in your browser. Games come from the chess.com public API.",
   footerLocal:
     "Stockfish runs on your machine. Games come from the chess.com public API.",
+  siteName: { chesscom: "chess.com", lichess: "Lichess" },
   searchLabel: "chess.com player",
   searchPlaceholder: "player name or profile link",
   open: "Open",

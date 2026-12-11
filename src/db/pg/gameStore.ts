@@ -1,5 +1,6 @@
-import { asc, eq, getTableColumns, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, or, type SQL, sql } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
+import type { Player } from "../../shared/player.ts";
 import {
   fromRow,
   type GameStore,
@@ -25,8 +26,19 @@ export const excludedColumns = (table: PgTable, skip: string[]): Record<string, 
       .map(([key, column]) => [key, sql.raw(`excluded."${column.name}"`)]),
   );
 
+const playedBy = ({ site, username }: Player) => {
+  const key = username.toLowerCase();
+  return and(
+    eq(games.site, site),
+    or(
+      sql`lower(${games.whiteUsername}) = ${key}`,
+      sql`lower(${games.blackUsername}) = ${key}`,
+    ),
+  );
+};
+
 export const createPgGameStore = (db: PgDb): GameStore => ({
-  saveMonth: async (player, month, monthGames, fetchedAt) => {
+  saveMonth: async ({ site, username: player }, month, monthGames, fetchedAt) => {
     const fetched = fetchedAt.toISOString();
     await db.transaction(async (tx) => {
       for (const rows of chunks(monthGames.map(toRow))) {
@@ -40,25 +52,19 @@ export const createPgGameStore = (db: PgDb): GameStore => ({
       }
       await tx
         .insert(syncedMonths)
-        .values({ player, month, fetchedAt: fetched })
+        .values({ site, player, month, fetchedAt: fetched })
         .onConflictDoUpdate({
-          target: [syncedMonths.player, syncedMonths.month],
+          target: [syncedMonths.site, syncedMonths.player, syncedMonths.month],
           set: { fetchedAt: fetched },
         });
     });
   },
 
-  listGames: async (username) => {
-    const key = username.toLowerCase();
+  listGames: async (player) => {
     const rows = await db
       .select()
       .from(games)
-      .where(
-        or(
-          sql`lower(${games.whiteUsername}) = ${key}`,
-          sql`lower(${games.blackUsername}) = ${key}`,
-        ),
-      )
+      .where(playedBy(player))
       .orderBy(asc(games.playedAt), asc(games.uuid));
     return rows.map(fromRow);
   },
@@ -71,22 +77,22 @@ export const createPgGameStore = (db: PgDb): GameStore => ({
   recentPlayers: async (deviceId, limit) =>
     rankRecent(await db.execute<PlayerRow>(recentPlayersSql(deviceId)), limit),
 
-  touchPlayer: async (deviceId, player, at) => {
+  touchPlayer: async (deviceId, { site, username: player }, at) => {
     const seenAt = at.toISOString();
     await db
       .insert(devicePlayers)
-      .values({ deviceId, player, seenAt })
+      .values({ deviceId, site, player, seenAt })
       .onConflictDoUpdate({
-        target: [devicePlayers.deviceId, devicePlayers.player],
+        target: [devicePlayers.deviceId, devicePlayers.site, devicePlayers.player],
         set: { seenAt: sql`greatest(${devicePlayers.seenAt}, excluded.seen_at)` },
       });
   },
 
-  syncedMonths: async (player) => {
+  syncedMonths: async ({ site, username }) => {
     const rows = await db
       .select()
       .from(syncedMonths)
-      .where(eq(syncedMonths.player, player))
+      .where(and(eq(syncedMonths.site, site), eq(syncedMonths.player, username)))
       .orderBy(asc(syncedMonths.month));
     return new Map(rows.map((row) => [row.month, new Date(row.fetchedAt)]));
   },

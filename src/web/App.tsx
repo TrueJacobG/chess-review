@@ -1,16 +1,40 @@
-import { Route, Routes } from "react-router";
+import { Navigate, Route, Routes, useLocation } from "react-router";
+import { DEFAULT_SITE, siteSchema } from "../shared/player.ts";
 import { HomePage } from "./pages/HomePage.tsx";
 import { PastePage } from "./pages/PastePage.tsx";
 import { PlayerPage } from "./pages/PlayerPage.tsx";
 import { ReviewPage } from "./pages/ReviewPage.tsx";
 import { StatsPage } from "./pages/StatsPage.tsx";
 
+const LegacyPlayer = () => {
+  const { pathname, search } = useLocation();
+  const rest = pathname.replace(/^\/p\//, "");
+  return <Navigate replace to={`/p/${DEFAULT_SITE}/${rest}${search}`} />;
+};
+
 export const AppRoutes = () => (
   <Routes>
     <Route path="/" element={<HomePage />} />
     <Route path="/paste" element={<PastePage />} />
-    <Route path="/p/:username" element={<PlayerPage />} />
-    <Route path="/p/:username/stats" element={<StatsPage />} />
-    <Route path="/p/:username/games/:uuid" element={<ReviewPage />} />
+    {siteSchema.options.flatMap((site) => [
+      <Route
+        key={site}
+        path={`/p/${site}/:username`}
+        element={<PlayerPage site={site} />}
+      />,
+      <Route
+        key={`${site}-stats`}
+        path={`/p/${site}/:username/stats`}
+        element={<StatsPage site={site} />}
+      />,
+      <Route
+        key={`${site}-game`}
+        path={`/p/${site}/:username/games/:uuid`}
+        element={<ReviewPage site={site} />}
+      />,
+    ])}
+    <Route path="/p/:username" element={<LegacyPlayer />} />
+    <Route path="/p/:username/stats" element={<LegacyPlayer />} />
+    <Route path="/p/:username/games/:uuid" element={<LegacyPlayer />} />
   </Routes>
 );

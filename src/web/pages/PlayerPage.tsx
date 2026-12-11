@@ -1,6 +1,7 @@
 import { useDeferredValue, useEffect, useRef } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { type GameSummary, gamesQuerySchema, timeClasses } from "../../shared/api.ts";
+import type { Player, Site } from "../../shared/player.ts";
 import type { GamesFilter } from "../api.ts";
 import {
   Button,
@@ -41,12 +42,12 @@ const statusOf = (game: GameSummary): [string, Tone] => {
 const ROW =
   "grid grid-cols-[5.5rem_minmax(0,1fr)_4rem_5.5rem_7rem] items-center gap-3 px-4 md:grid-cols-[5.5rem_minmax(0,1fr)_4rem_5.5rem_minmax(0,1fr)_4rem_7rem]";
 
-const GameRow = ({ game, username }: { game: GameSummary; username: string }) => {
+const GameRow = ({ game, player }: { game: GameSummary; player: Player }) => {
   const [status, tone] = statusOf(game);
   return (
     <li data-testid={`game-${game.uuid}`}>
       <Link
-        to={paths.game(username, game.uuid)}
+        to={paths.game(player, game.uuid)}
         data-testid={`open-${game.uuid}`}
         className={cx(ROW, "py-3 text-sm transition-colors hover:bg-subtle")}
       >
@@ -211,21 +212,17 @@ const Filters = ({
   </div>
 );
 
-const Actions = ({ username }: { username: string }) => {
-  const auto = useAutoSync(username);
-  const refresh = useRefresh(username);
-  const batch = useAnalyzeLatest(username);
+const Actions = ({ player }: { player: Player }) => {
+  const auto = useAutoSync(player);
+  const refresh = useRefresh(player);
+  const batch = useAnalyzeLatest(player);
   const syncing = auto.isFetching || refresh.isPending;
   const syncError = refresh.error ?? auto.error;
 
   return (
     <div className="flex flex-col items-end gap-2">
       <div className="flex flex-wrap gap-2">
-        <Link
-          to={paths.stats(username)}
-          data-testid="stats-link"
-          className={buttonClass()}
-        >
+        <Link to={paths.stats(player)} data-testid="stats-link" className={buttonClass()}>
           {t.statsLink}
         </Link>
         <Button data-testid="refresh" disabled={syncing} onClick={() => refresh.mutate()}>
@@ -263,8 +260,8 @@ const Actions = ({ username }: { username: string }) => {
   );
 };
 
-const History = ({ username, filter }: { username: string; filter: GamesFilter }) => {
-  const games = useGames(username, filter);
+const History = ({ player, filter }: { player: Player; filter: GamesFilter }) => {
+  const games = useGames(player, filter);
   const rows = games.data?.pages.flatMap((page) => page.games) ?? [];
   const total = games.data?.pages[0]?.total ?? 0;
   const filtered = Object.values(filter).some((value) => value);
@@ -308,7 +305,7 @@ const History = ({ username, filter }: { username: string; filter: GamesFilter }
         </div>
         <ul className="divide-y divide-line">
           {rows.map((game) => (
-            <GameRow key={game.uuid} game={game} username={username} />
+            <GameRow key={game.uuid} game={game} player={player} />
           ))}
         </ul>
       </div>
@@ -327,7 +324,7 @@ const History = ({ username, filter }: { username: string; filter: GamesFilter }
   );
 };
 
-const PlayerPageFor = ({ username }: { username: string }) => {
+const PlayerPageFor = ({ player }: { player: Player }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const parsed = filterSchema.safeParse(Object.fromEntries(searchParams));
   const filter: GamesFilter = parsed.success ? parsed.data : {};
@@ -345,20 +342,22 @@ const PlayerPageFor = ({ username }: { username: string }) => {
     );
 
   return (
-    <Shell crumbs={[{ label: username }]}>
+    <Shell crumbs={[{ label: player.username }]}>
       <header className="mb-8 flex flex-wrap items-start justify-between gap-4">
         <h1 className="text-2xl font-semibold tracking-tight">
-          {t.gamesTitle(username)}
+          {t.gamesTitle(player.username)}
         </h1>
-        <Actions username={username} />
+        <Actions player={player} />
       </header>
       <Filters filter={filter} onChange={change} />
-      <History username={username} filter={{ ...filter, opponent }} />
+      <History player={player} filter={{ ...filter, opponent }} />
     </Shell>
   );
 };
 
-export const PlayerPage = () => {
+export const PlayerPage = ({ site }: { site: Site }) => {
   const { username } = useParams();
-  return username ? <PlayerPageFor key={username} username={username} /> : null;
+  return username ? (
+    <PlayerPageFor key={`${site}/${username}`} player={{ site, username }} />
+  ) : null;
 };

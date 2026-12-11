@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useParams } from "react-router";
 import type { Stats } from "../../shared/api.ts";
+import type { Player, Site } from "../../shared/player.ts";
 import { RatingTrend } from "../components/RatingTrend.tsx";
 import { Card, Shell } from "../components/ui.tsx";
 import { paths } from "../paths.ts";
@@ -161,14 +162,17 @@ const StatsBody = ({ stats }: { stats: Stats }) => {
   );
 };
 
-const StatsPageFor = ({ username }: { username: string }) => {
-  const query = useStats(username);
+const StatsPageFor = ({ player }: { player: Player }) => {
+  const query = useStats(player);
   return (
     <Shell
-      crumbs={[{ label: username, to: paths.player(username) }, { label: t.statsLink }]}
+      crumbs={[
+        { label: player.username, to: paths.player(player) },
+        { label: t.statsLink },
+      ]}
     >
       <h1 className="mb-8 text-2xl font-semibold tracking-tight">
-        {t.statsTitle(username)}
+        {t.statsTitle(player.username)}
       </h1>
       {query.isPending && (
         <p className="text-muted" data-testid="loading">
@@ -185,7 +189,7 @@ const StatsPageFor = ({ username }: { username: string }) => {
   );
 };
 
-export const StatsPage = () => {
+export const StatsPage = ({ site }: { site: Site }) => {
   const { username } = useParams();
-  return username ? <StatsPageFor username={username} /> : null;
+  return username ? <StatsPageFor player={{ site, username }} /> : null;
 };

@@ -15,14 +15,15 @@ import type {
   PositionEvalDto,
   ReviewUpload,
 } from "../shared/api.ts";
+import type { Player } from "../shared/player.ts";
 
 export type HttpApi = {
-  fetchGame(username: string, uuid: string): Promise<GameDetail>;
-  fetchUnanalyzed(username: string, limit: number): Promise<GamesPage>;
-  uploadReview(username: string, uuid: string, upload: ReviewUpload): Promise<GameDetail>;
+  fetchGame(player: Player, uuid: string): Promise<GameDetail>;
+  fetchUnanalyzed(player: Player, limit: number): Promise<GamesPage>;
+  uploadReview(player: Player, uuid: string, upload: ReviewUpload): Promise<GameDetail>;
 };
 
-type Job = { uuid: string; username: string; fens: string[] };
+type Job = { uuid: string; player: Player; fens: string[] };
 
 export const EXPLORE_DEPTH = 14;
 const PV_MAX = 64;
@@ -75,7 +76,7 @@ export const createHostedApi = ({
     if (!evaluated.ok) return evaluated;
     const { name, positions } = evaluated.value;
     try {
-      await http.uploadReview(job.username, job.uuid, { engine: name, depth, positions });
+      await http.uploadReview(job.player, job.uuid, { engine: name, depth, positions });
       return ok(null);
     } catch (error) {
       return err(failure(error));
@@ -92,22 +93,22 @@ export const createHostedApi = ({
   };
 
   const enqueue = (
-    username: string,
+    player: Player,
     detail: GameDetail,
     depth: number,
     urgent: boolean,
   ) => {
     if ((detail.review?.depth ?? 0) >= depth) return;
     queue.enqueue(
-      { uuid: detail.game.uuid, username, fens: fensOf(detail.line) },
+      { uuid: detail.game.uuid, player, fens: fensOf(detail.line) },
       depth,
       urgent,
     );
   };
 
   return {
-    fetchGame: async (username: string, uuid: string) =>
-      withJob(await http.fetchGame(username, uuid)),
+    fetchGame: async (player: Player, uuid: string) =>
+      withJob(await http.fetchGame(player, uuid)),
 
     withJobs: (page: GamesPage): GamesPage => ({
       ...page,
@@ -117,18 +118,18 @@ export const createHostedApi = ({
       })),
     }),
 
-    analyzeGame: async (username: string, uuid: string, deep: boolean) => {
-      const detail = await http.fetchGame(username, uuid);
-      enqueue(username, detail, deep ? detail.depths.deep : detail.depths.quick, true);
+    analyzeGame: async (player: Player, uuid: string, deep: boolean) => {
+      const detail = await http.fetchGame(player, uuid);
+      enqueue(player, detail, deep ? detail.depths.deep : detail.depths.quick, true);
       return withJob(detail);
     },
 
-    analyzeLatest: async (username: string, last: number) => {
-      const page = await http.fetchUnanalyzed(username, last);
+    analyzeLatest: async (player: Player, last: number) => {
+      const page = await http.fetchUnanalyzed(player, last);
       const pending = page.games.filter((game) => queue.status(game.uuid) === null);
       for (const game of pending) {
-        const detail = await http.fetchGame(username, game.uuid);
-        enqueue(username, detail, detail.depths.quick, false);
+        const detail = await http.fetchGame(player, game.uuid);
+        enqueue(player, detail, detail.depths.quick, false);
       }
       return { queued: pending.length };
     },

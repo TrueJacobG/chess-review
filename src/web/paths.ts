@@ -1,10 +1,12 @@
-const player = (username: string) => `/p/${encodeURIComponent(username)}`;
+import type { Player } from "../shared/player.ts";
+
+const player = ({ site, username }: Player) =>
+  `/p/${site}/${encodeURIComponent(username)}`;
 
 export const paths = {
   home: "/",
   paste: "/paste",
   player,
-  stats: (username: string) => `${player(username)}/stats`,
-  game: (username: string, uuid: string) =>
-    `${player(username)}/games/${encodeURIComponent(uuid)}`,
+  stats: (who: Player) => `${player(who)}/stats`,
+  game: (who: Player, uuid: string) => `${player(who)}/games/${encodeURIComponent(uuid)}`,
 };

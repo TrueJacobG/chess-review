@@ -1,6 +1,7 @@
 import { parseArgs } from "node:util";
 import { type Config, loadConfig } from "../config.ts";
 import { err, ok, type Result } from "../result.ts";
+import type { Player } from "../shared/player.ts";
 
 export type CliValues = {
   db?: string | undefined;
@@ -17,7 +18,7 @@ export type CliValues = {
 };
 
 export type ServeCli = { config: Config; values: CliValues };
-export type Cli = ServeCli & { username: string };
+export type Cli = ServeCli & { player: Player };
 
 export const parseServeCli = (args: string[]): Result<ServeCli, number> => {
   const { values, positionals } = parseArgs({
@@ -59,7 +60,8 @@ export const parseCli = (args: string[]): Result<Cli, number> => {
   const cli = parseServeCli(args);
   if (!cli.ok) return cli;
   const { username } = cli.value.config;
-  if (username !== null) return ok({ ...cli.value, username });
+  if (username !== null)
+    return ok({ ...cli.value, player: { site: "chesscom", username } });
   console.error(
     "error: username is required: pass it on the command line or set CHESS_REVIEW_USERNAME",
   );

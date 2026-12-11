@@ -1,27 +1,30 @@
-import { asc, eq, or, type SQL, sql } from "drizzle-orm";
+import { and, asc, eq, or, type SQL, sql } from "drizzle-orm";
 import type { Game } from "../chesscom/game.ts";
+import { type Player, type Site, siteSchema } from "../shared/player.ts";
 import type { Db } from "./open.ts";
 import { devicePlayers, games, syncedMonths } from "./schema.ts";
 
 export type RecentPlayer = {
+  site: Site;
   username: string;
   games: number;
   lastActiveAt: Date;
 };
 
 export type GameStore = {
-  saveMonth(player: string, month: string, games: Game[], fetchedAt: Date): Promise<void>;
-  listGames(username: string): Promise<Game[]>;
+  saveMonth(player: Player, month: string, games: Game[], fetchedAt: Date): Promise<void>;
+  listGames(player: Player): Promise<Game[]>;
   getGame(uuid: string): Promise<Game | null>;
-  syncedMonths(player: string): Promise<Map<string, Date>>;
+  syncedMonths(player: Player): Promise<Map<string, Date>>;
   recentPlayers(deviceId: string, limit: number): Promise<RecentPlayer[]>;
-  touchPlayer(deviceId: string, player: string, at: Date): Promise<void>;
+  touchPlayer(deviceId: string, player: Player, at: Date): Promise<void>;
 };
 
 type GameRow = typeof games.$inferSelect;
 
 export const toRow = (game: Game): GameRow => ({
   uuid: game.uuid,
+  site: game.site,
   url: game.url,
   playedAt: game.playedAt,
   timeControl: game.timeControl,
@@ -41,6 +44,7 @@ export const toRow = (game: Game): GameRow => ({
 
 export const fromRow = (row: GameRow): Game => ({
   uuid: row.uuid,
+  site: siteSchema.parse(row.site),
   url: row.url,
   playedAt: row.playedAt,
   timeControl: row.timeControl,
@@ -70,6 +74,7 @@ const latest = (row: PlayerRow) =>
   );
 
 export type PlayerRow = {
+  site: string;
   player: string;
   synced: string;
   display: string | null;
@@ -78,16 +83,18 @@ export type PlayerRow = {
 };
 
 export const toRecent = (row: PlayerRow): RecentPlayer => ({
+  site: siteSchema.parse(row.site),
   username: row.display ?? row.player,
   games: row.games,
   lastActiveAt: latest(row),
 });
 
 const plays = (alias: string) =>
-  `(lower(${alias}.white_username) = sm.player or lower(${alias}.black_username) = sm.player)`;
+  `(${alias}.site = sm.site and (lower(${alias}.white_username) = sm.player or lower(${alias}.black_username) = sm.player))`;
 
 export const recentPlayersSql = (deviceId: string): SQL => sql`
   select
+    sm.site as site,
     sm.player as player,
     sm.seen_at as synced,
     (select case when lower(g.white_username) = sm.player then g.white_username
@@ -107,8 +114,19 @@ export const rankRecent = (rows: PlayerRow[], limit: number): RecentPlayer[] =>
     .toSorted((a, b) => b.lastActiveAt.getTime() - a.lastActiveAt.getTime())
     .slice(0, limit);
 
+const playedBy = ({ site, username }: Player): SQL | undefined => {
+  const key = username.toLowerCase();
+  return and(
+    eq(games.site, site),
+    or(
+      sql`lower(${games.whiteUsername}) = ${key}`,
+      sql`lower(${games.blackUsername}) = ${key}`,
+    ),
+  );
+};
+
 export const createGameStore = (db: Db): GameStore => ({
-  saveMonth: async (player, month, monthGames, fetchedAt) => {
+  saveMonth: async ({ site, username: player }, month, monthGames, fetchedAt) => {
     db.transaction((tx) => {
       for (const game of monthGames) {
         const row = toRow(game);
@@ -119,30 +137,23 @@ export const createGameStore = (db: Db): GameStore => ({
       }
       const fetched = fetchedAt.toISOString();
       tx.insert(syncedMonths)
-        .values({ player, month, fetchedAt: fetched })
+        .values({ site, player, month, fetchedAt: fetched })
         .onConflictDoUpdate({
-          target: [syncedMonths.player, syncedMonths.month],
+          target: [syncedMonths.site, syncedMonths.player, syncedMonths.month],
           set: { fetchedAt: fetched },
         })
         .run();
     });
   },
 
-  listGames: async (username) => {
-    const key = username.toLowerCase();
-    return db
+  listGames: async (player) =>
+    db
       .select()
       .from(games)
-      .where(
-        or(
-          sql`lower(${games.whiteUsername}) = ${key}`,
-          sql`lower(${games.blackUsername}) = ${key}`,
-        ),
-      )
+      .where(playedBy(player))
       .orderBy(asc(games.playedAt), asc(games.uuid))
       .all()
-      .map(fromRow);
-  },
+      .map(fromRow),
 
   getGame: async (uuid) => {
     const row = db.select().from(games).where(eq(games.uuid, uuid)).get();
@@ -152,23 +163,23 @@ export const createGameStore = (db: Db): GameStore => ({
   recentPlayers: async (deviceId, limit) =>
     rankRecent(db.all<PlayerRow>(recentPlayersSql(deviceId)), limit),
 
-  touchPlayer: async (deviceId, player, at) => {
+  touchPlayer: async (deviceId, { site, username: player }, at) => {
     const seenAt = at.toISOString();
     db.insert(devicePlayers)
-      .values({ deviceId, player, seenAt })
+      .values({ deviceId, site, player, seenAt })
       .onConflictDoUpdate({
-        target: [devicePlayers.deviceId, devicePlayers.player],
+        target: [devicePlayers.deviceId, devicePlayers.site, devicePlayers.player],
         set: { seenAt: sql`max(${devicePlayers.seenAt}, excluded.seen_at)` },
       })
       .run();
   },
 
-  syncedMonths: async (player) =>
+  syncedMonths: async ({ site, username }) =>
     new Map(
       db
         .select()
         .from(syncedMonths)
-        .where(eq(syncedMonths.player, player))
+        .where(and(eq(syncedMonths.site, site), eq(syncedMonths.player, username)))
         .orderBy(asc(syncedMonths.month))
         .all()
         .map((row) => [row.month, new Date(row.fetchedAt)]),

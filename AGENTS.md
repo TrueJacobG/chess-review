@@ -48,7 +48,7 @@ src/
 └── config.ts   flags + CHESS_REVIEW_* env -> Config, validated
 ```
 
-Data flow: `sync` writes `games`, `analyze` writes `game_reviews` and `move_reviews`, `stats` and `serve` read both. A review is stored once per game and device and replaced when re-analyzed at a different depth. The CLI and the local server always use the device `local`; games are shared by all devices. Recent players are the players a device synced (`device_players`).
+Data flow: `sync` writes `games`, `analyze` writes `game_reviews` and `move_reviews`, `stats` and `serve` read both. A review is stored once per game and device and replaced when re-analyzed at a different depth. The CLI and the local server always use the device `local`; games are shared by all devices. Recent players are the players a device synced (`device_players`). A player is a site plus a username (`src/shared/player.ts`): games, synced months, recent players, API routes (`/api/players/:site/:username`) and web routes (`/p/:site/:username`) all carry the site. Old `/p/:username` links redirect to chess.com.
 
 Dependency direction: `cli` and `server` depend on everything below them. `analysis`, `stats` and `engine` never import from `server`, `cli` or `web`. `web` imports from `shared`, its own folder and the browser-safe parts of `analysis` and `engine` (never `spawnTransport.ts`), which the hosted mode runs in the browser.
 

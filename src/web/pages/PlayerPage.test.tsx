@@ -7,7 +7,7 @@ import { summary } from "../testing/fixtures.ts";
 import { renderApp } from "../testing/render.tsx";
 import { server } from "../testing/server.ts";
 
-const route = "/p/me";
+const route = "/p/chesscom/me";
 const nothingNew = { monthsFetched: 0, gamesStored: 0, gamesSkipped: 0 };
 
 const page = (
@@ -17,13 +17,35 @@ const page = (
 ) => HttpResponse.json({ username: "me", games, total, nextOffset });
 
 const syncs = (body: object = nothingNew, status = 200) =>
-  http.post("*/api/players/me/sync", () => HttpResponse.json(body, { status }));
+  http.post("*/api/players/chesscom/me/sync", () => HttpResponse.json(body, { status }));
 
 describe("player page", () => {
+  it("sends an old link without a site to chess.com", async () => {
+    server.use(
+      syncs(),
+      http.get("*/api/players/chesscom/me/games", () => page([summary()])),
+    );
+
+    renderApp("/p/me");
+
+    expect(await screen.findByTestId("game-game-1")).toBeInTheDocument();
+  });
+
+  it("loads a Lichess player from the Lichess API", async () => {
+    server.use(
+      http.post("*/api/players/lichess/me/sync", () => HttpResponse.json(nothingNew)),
+      http.get("*/api/players/lichess/me/games", () => page([summary()])),
+    );
+
+    renderApp("/p/lichess/me");
+
+    expect(await screen.findByTestId("game-game-1")).toBeInTheDocument();
+  });
+
   it("lists games with the player's view", async () => {
     server.use(
       syncs(),
-      http.get("*/api/players/me/games", () =>
+      http.get("*/api/players/chesscom/me/games", () =>
         page([
           summary(),
           summary({ uuid: "game-2", opponent: "Other", result: "loss", color: "b" }),
@@ -47,8 +69,8 @@ describe("player page", () => {
   it("syncs on open and shows the new games", async () => {
     let synced = false;
     server.use(
-      http.get("*/api/players/me/games", () => page(synced ? [summary()] : [])),
-      http.post("*/api/players/me/sync", () => {
+      http.get("*/api/players/chesscom/me/games", () => page(synced ? [summary()] : [])),
+      http.post("*/api/players/chesscom/me/sync", () => {
         synced = true;
         return HttpResponse.json({ ...nothingNew, gamesStored: 1 });
       }),
@@ -63,8 +85,8 @@ describe("player page", () => {
   it("forces a sync with the refresh button", async () => {
     const forced: boolean[] = [];
     server.use(
-      http.get("*/api/players/me/games", () => page([summary()])),
-      http.post("*/api/players/me/sync", ({ request }) => {
+      http.get("*/api/players/chesscom/me/games", () => page([summary()])),
+      http.post("*/api/players/chesscom/me/sync", ({ request }) => {
         forced.push(new URL(request.url).searchParams.get("force") === "true");
         return HttpResponse.json(nothingNew);
       }),
@@ -80,7 +102,7 @@ describe("player page", () => {
 
   it("explains an unknown chess.com user", async () => {
     server.use(
-      http.get("*/api/players/me/games", () => page([])),
+      http.get("*/api/players/chesscom/me/games", () => page([])),
       syncs(
         { type: "urn:chess-review:sync-not-found", title: "Sync failed", status: 404 },
         404,
@@ -95,7 +117,7 @@ describe("player page", () => {
   it("loads the next page", async () => {
     server.use(
       syncs(),
-      http.get("*/api/players/me/games", ({ request }) =>
+      http.get("*/api/players/chesscom/me/games", ({ request }) =>
         new URL(request.url).searchParams.get("offset") === "1"
           ? page([summary({ uuid: "game-2" })], null, 2)
           : page([summary()], 1, 2),
@@ -114,7 +136,7 @@ describe("player page", () => {
     const seen: string[] = [];
     server.use(
       syncs(),
-      http.get("*/api/players/me/games", ({ request }) => {
+      http.get("*/api/players/chesscom/me/games", ({ request }) => {
         const params = new URL(request.url).searchParams;
         seen.push(`${params.get("timeClass")}/${params.get("opponent")}`);
         return params.get("timeClass") === "blitz" ? page([]) : page([summary()]);
@@ -134,7 +156,7 @@ describe("player page", () => {
   it("shows an error when the games cannot be loaded", async () => {
     server.use(
       syncs(),
-      http.get("*/api/players/me/games", () => HttpResponse.error()),
+      http.get("*/api/players/chesscom/me/games", () => HttpResponse.error()),
     );
 
     renderApp(route);
@@ -146,10 +168,10 @@ describe("player page", () => {
     let queued = false;
     server.use(
       syncs(),
-      http.get("*/api/players/me/games", () =>
+      http.get("*/api/players/chesscom/me/games", () =>
         page([summary({ analysis: queued ? "queued" : null })]),
       ),
-      http.post("*/api/players/me/analyze", ({ request }) => {
+      http.post("*/api/players/chesscom/me/analyze", ({ request }) => {
         queued = new URL(request.url).searchParams.get("last") === "10";
         return HttpResponse.json({ queued: 1 });
       }),
@@ -169,14 +191,14 @@ describe("player page", () => {
   it("links to the review of a game", async () => {
     server.use(
       syncs(),
-      http.get("*/api/players/me/games", () => page([summary()])),
+      http.get("*/api/players/chesscom/me/games", () => page([summary()])),
     );
 
     renderApp(route);
 
     expect(await screen.findByTestId("open-game-1")).toHaveAttribute(
       "href",
-      "/p/me/games/game-1",
+      "/p/chesscom/me/games/game-1",
     );
   });
 });
