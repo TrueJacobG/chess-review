@@ -3,12 +3,10 @@ import type { AnalyzeError } from "../analysis/analyzeGame.ts";
 import { selectGames } from "../analysis/selectGames.ts";
 import { colorOf, countClassifications } from "../analysis/summary.ts";
 import type { Game } from "../chesscom/game.ts";
-import { createGameStore } from "../db/gameStore.ts";
-import { openDb } from "../db/open.ts";
-import { createReviewStore } from "../db/reviewStore.ts";
+import { openStores, type Stores } from "../db/openStores.ts";
 import { createEngine } from "../engine/engine.ts";
 import { spawnTransport } from "../engine/spawnTransport.ts";
-import { parseCli } from "./shared.ts";
+import { type Cli, parseCli } from "./shared.ts";
 
 const INSTALL_HELP = `Install Stockfish, then run this again:
   macOS:    brew install stockfish
@@ -38,25 +36,18 @@ const label = (game: Game, username: string) => {
   return `${game.playedAt.slice(0, 10)} vs ${opponent}`;
 };
 
-export const runAnalyze = async (args: string[]): Promise<number> => {
-  const cli = parseCli(args);
-  if (!cli.ok) return cli.error;
-  const { config, values, username } = cli.value;
+const analyzeStored = async (
+  stores: Stores,
+  { config, values, username }: Cli,
+  last: number,
+): Promise<number> => {
   const { engine: engineConfig } = config;
-
-  const last = parseLast(values.last);
-  if (last === null) {
-    console.error("error: last must be a whole number of 1 or more");
-    return 2;
-  }
-
-  const db = openDb(config.dbPath);
-  const games = await createGameStore(db).listGames(username);
+  const games = await stores.games.listGames(username);
   if (games.length === 0) {
     console.error("error: no games stored yet, run `chess-review sync` first");
     return 1;
   }
-  const reviews = createReviewStore(db);
+  const { reviews } = stores;
   const selected = selectGames(games, await reviews.reviewedGames(), {
     uuid: values.uuid,
     last,
@@ -112,4 +103,23 @@ export const runAnalyze = async (args: string[]): Promise<number> => {
   }
   engine.close();
   return 0;
+};
+
+export const runAnalyze = async (args: string[]): Promise<number> => {
+  const cli = parseCli(args);
+  if (!cli.ok) return cli.error;
+  const { config, values } = cli.value;
+
+  const last = parseLast(values.last);
+  if (last === null) {
+    console.error("error: last must be a whole number of 1 or more");
+    return 2;
+  }
+
+  const stores = await openStores(config);
+  try {
+    return await analyzeStored(stores, cli.value, last);
+  } finally {
+    await stores.close();
+  }
 };

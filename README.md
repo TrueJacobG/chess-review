@@ -72,6 +72,7 @@ Everything has a default. Override it with a flag or an environment variable. Fl
 |---|---|---|---|
 | chess.com username or profile link | first argument | `CHESS_REVIEW_USERNAME` | required, except for `serve` |
 | Database file | `--db <path>` | `CHESS_REVIEW_DB` | `data/chess-review.db` |
+| Postgres instead of SQLite | none | `CHESS_REVIEW_DATABASE_URL` (`postgres://user:password@host:5432/db`) | none, uses the SQLite file |
 | Contact added to the User-Agent | `--contact <text>` | `CHESS_REVIEW_CONTACT` | none |
 | Stockfish binary | `--engine <path>` | `CHESS_REVIEW_ENGINE` | `stockfish` on your PATH |
 | Web view port | `--port <n>` | `CHESS_REVIEW_PORT` | 4173 |
@@ -91,6 +92,8 @@ node --env-file=.env --import tsx src/cli/main.ts sync
 ```
 
 `.env` is git-ignored.
+
+The database URL has no flag on purpose: a password in a command line shows up in the process list. Migrations run on start for both databases.
 
 ## How syncing works
 

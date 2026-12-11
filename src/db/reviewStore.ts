@@ -35,7 +35,7 @@ const detailSchema = z.object({
   bestPv: z.array(z.string()),
 });
 
-const rowSchema = z.object({
+export const rowSchema = z.object({
   ply: z.number(),
   color: z.enum(["w", "b"]),
   classification: z.enum(["best", "good", "inaccuracy", "mistake", "blunder"]),
@@ -45,7 +45,10 @@ const rowSchema = z.object({
   detail: detailSchema,
 });
 
-const toRow = (gameUuid: string, move: MoveReview): typeof moveReviews.$inferInsert => ({
+export const toRow = (
+  gameUuid: string,
+  move: MoveReview,
+): typeof moveReviews.$inferInsert => ({
   gameUuid,
   ply: move.ply,
   color: move.color,
@@ -67,18 +70,54 @@ const toRow = (gameUuid: string, move: MoveReview): typeof moveReviews.$inferIns
   },
 });
 
+type HeaderRow = typeof gameReviews.$inferSelect;
+
+export const headerOf = (
+  gameUuid: string,
+  review: GameReview,
+  meta: ReviewMeta,
+): HeaderRow => ({
+  gameUuid,
+  engine: meta.engine,
+  depth: meta.depth,
+  analyzedAt: meta.analyzedAt.toISOString(),
+  accuracyWhite: review.accuracy.white,
+  accuracyBlack: review.accuracy.black,
+});
+
+export const toStored = (header: HeaderRow, rows: unknown[]): StoredReview | null => {
+  const moves: MoveReview[] = [];
+  for (const row of rows) {
+    const result = rowSchema.safeParse(row);
+    if (!result.success) return null;
+    const { detail, ...columns } = result.data;
+    moves.push({ ...columns, ...detail });
+  }
+  return {
+    review: {
+      moves,
+      accuracy: { white: header.accuracyWhite, black: header.accuracyBlack },
+    },
+    engine: header.engine,
+    depth: header.depth,
+    analyzedAt: new Date(header.analyzedAt),
+  };
+};
+
+export const toReviewed = (header: HeaderRow): [string, ReviewedGame] => [
+  header.gameUuid,
+  {
+    depth: header.depth,
+    analyzedAt: new Date(header.analyzedAt),
+    accuracy: { white: header.accuracyWhite, black: header.accuracyBlack },
+  },
+];
+
 export const createReviewStore = (db: Db): ReviewStore => ({
   saveReview: async (gameUuid, review, meta) => {
     db.transaction((tx) => {
       tx.delete(moveReviews).where(eq(moveReviews.gameUuid, gameUuid)).run();
-      const header = {
-        gameUuid,
-        engine: meta.engine,
-        depth: meta.depth,
-        analyzedAt: meta.analyzedAt.toISOString(),
-        accuracyWhite: review.accuracy.white,
-        accuracyBlack: review.accuracy.black,
-      };
+      const header = headerOf(gameUuid, review, meta);
       tx.insert(gameReviews)
         .values(header)
         .onConflictDoUpdate({ target: gameReviews.gameUuid, set: header })
@@ -101,37 +140,8 @@ export const createReviewStore = (db: Db): ReviewStore => ({
       .where(eq(moveReviews.gameUuid, gameUuid))
       .orderBy(asc(moveReviews.ply))
       .all();
-    const parsed = rows.map((row) => rowSchema.safeParse(row));
-    const moves: MoveReview[] = [];
-    for (const result of parsed) {
-      if (!result.success) return null;
-      const { detail, ...columns } = result.data;
-      moves.push({ ...columns, ...detail });
-    }
-    return {
-      review: {
-        moves,
-        accuracy: { white: header.accuracyWhite, black: header.accuracyBlack },
-      },
-      engine: header.engine,
-      depth: header.depth,
-      analyzedAt: new Date(header.analyzedAt),
-    };
+    return toStored(header, rows);
   },
 
-  reviewedGames: async () =>
-    new Map(
-      db
-        .select()
-        .from(gameReviews)
-        .all()
-        .map((row) => [
-          row.gameUuid,
-          {
-            depth: row.depth,
-            analyzedAt: new Date(row.analyzedAt),
-            accuracy: { white: row.accuracyWhite, black: row.accuracyBlack },
-          },
-        ]),
-    ),
+  reviewedGames: async () => new Map(db.select().from(gameReviews).all().map(toReviewed)),
 });

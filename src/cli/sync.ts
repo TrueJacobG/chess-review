@@ -1,6 +1,7 @@
 import { type ClientError, createChessComClient } from "../chesscom/client.ts";
-import { createGameStore } from "../db/gameStore.ts";
-import { openDb } from "../db/open.ts";
+import type { Config } from "../config.ts";
+import type { GameStore } from "../db/gameStore.ts";
+import { openStores } from "../db/openStores.ts";
 import { syncPlayer } from "../sync/syncPlayer.ts";
 import { parseCli } from "./shared.ts";
 
@@ -25,15 +26,14 @@ const describeError = (error: ClientError): string => {
   }
 };
 
-export const runSync = async (args: string[]): Promise<number> => {
-  const cli = parseCli(args);
-  if (!cli.ok) return cli.error;
-  const { username } = cli.value;
-  const { dbPath, userAgent } = cli.value.config;
-
-  const store = createGameStore(openDb(dbPath));
-  const client = createChessComClient({ fetch, userAgent });
-  console.log(`Syncing ${username} into ${dbPath}`);
+const syncInto = async (
+  store: GameStore,
+  config: Config,
+  username: string,
+): Promise<number> => {
+  const client = createChessComClient({ fetch, userAgent: config.userAgent });
+  const target = config.databaseUrl ? "Postgres" : config.dbPath;
+  console.log(`Syncing ${username} into ${target}`);
 
   const result = await syncPlayer(
     {
@@ -55,4 +55,17 @@ export const runSync = async (args: string[]): Promise<number> => {
   );
   console.log(`Total in database: ${(await store.listGames(username)).length} games.`);
   return 0;
+};
+
+export const runSync = async (args: string[]): Promise<number> => {
+  const cli = parseCli(args);
+  if (!cli.ok) return cli.error;
+  const { username, config } = cli.value;
+
+  const stores = await openStores(config);
+  try {
+    return await syncInto(stores.games, config, username);
+  } finally {
+    await stores.close();
+  }
 };

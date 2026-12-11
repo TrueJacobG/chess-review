@@ -1,7 +1,7 @@
 import { asc, eq, or, sql } from "drizzle-orm";
 import type { Game } from "../chesscom/game.ts";
 import type { Db } from "./open.ts";
-import { gameReviews, games, syncedMonths } from "./schema.ts";
+import { games, syncedMonths } from "./schema.ts";
 
 export type RecentPlayer = {
   username: string;
@@ -17,17 +17,9 @@ export type GameStore = {
   recentPlayers(limit: number): Promise<RecentPlayer[]>;
 };
 
-type PlayerRow = {
-  player: string;
-  synced: string;
-  display: string | null;
-  games: number;
-  analyzed: string | null;
-};
+type GameRow = typeof games.$inferSelect;
 
-type GameRow = typeof games.$inferInsert;
-
-const toRow = (game: Game): GameRow => ({
+export const toRow = (game: Game): GameRow => ({
   uuid: game.uuid,
   url: game.url,
   playedAt: game.playedAt,
@@ -46,7 +38,7 @@ const toRow = (game: Game): GameRow => ({
   finalFen: game.finalFen,
 });
 
-const fromRow = (row: typeof games.$inferSelect): Game => ({
+export const fromRow = (row: GameRow): Game => ({
   uuid: row.uuid,
   url: row.url,
   playedAt: row.playedAt,
@@ -76,11 +68,42 @@ const latest = (row: PlayerRow) =>
     row.analyzed !== null && row.analyzed > row.synced ? row.analyzed : row.synced,
   );
 
-const toRecent = (row: PlayerRow): RecentPlayer => ({
+export type PlayerRow = {
+  player: string;
+  synced: string;
+  display: string | null;
+  games: number;
+  analyzed: string | null;
+};
+
+export const toRecent = (row: PlayerRow): RecentPlayer => ({
   username: row.display ?? row.player,
   games: row.games,
   lastActiveAt: latest(row),
 });
+
+const plays = (alias: string) =>
+  `(lower(${alias}.white_username) = sm.player or lower(${alias}.black_username) = sm.player)`;
+
+export const RECENT_PLAYERS_SQL = sql.raw(`
+  select
+    sm.player as player,
+    max(sm.fetched_at) as synced,
+    (select case when lower(g.white_username) = sm.player then g.white_username
+                 else g.black_username end
+       from games g where ${plays("g")} order by g.played_at desc limit 1) as display,
+    (select cast(count(*) as integer) from games g where ${plays("g")}) as games,
+    (select max(r.analyzed_at) from game_reviews r
+       join games g on g.uuid = r.game_uuid where ${plays("g")}) as analyzed
+  from synced_months sm
+  group by sm.player
+`);
+
+export const rankRecent = (rows: PlayerRow[], limit: number): RecentPlayer[] =>
+  rows
+    .map(toRecent)
+    .toSorted((a, b) => b.lastActiveAt.getTime() - a.lastActiveAt.getTime())
+    .slice(0, limit);
 
 export const createGameStore = (db: Db): GameStore => ({
   saveMonth: async (player, month, monthGames, fetchedAt) => {
@@ -124,29 +147,8 @@ export const createGameStore = (db: Db): GameStore => ({
     return row ? fromRow(row) : null;
   },
 
-  recentPlayers: async (limit) => {
-    const plays = (alias: string) =>
-      sql.raw(
-        `(lower(${alias}.white_username) = sm.player or lower(${alias}.black_username) = sm.player)`,
-      );
-    const rows = db.all<PlayerRow>(sql`
-      select
-        sm.player as player,
-        max(sm.fetched_at) as synced,
-        (select case when lower(g.white_username) = sm.player then g.white_username
-                     else g.black_username end
-           from ${games} g where ${plays("g")} order by g.played_at desc limit 1) as display,
-        (select count(*) from ${games} g where ${plays("g")}) as games,
-        (select max(r.analyzed_at) from ${gameReviews} r
-           join ${games} g on g.uuid = r.game_uuid where ${plays("g")}) as analyzed
-      from ${syncedMonths} sm
-      group by sm.player
-    `);
-    return rows
-      .map(toRecent)
-      .toSorted((a, b) => b.lastActiveAt.getTime() - a.lastActiveAt.getTime())
-      .slice(0, limit);
-  },
+  recentPlayers: async (limit) =>
+    rankRecent(db.all<PlayerRow>(RECENT_PLAYERS_SQL), limit),
 
   syncedMonths: async (player) =>
     new Map(
