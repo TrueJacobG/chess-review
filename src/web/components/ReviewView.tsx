@@ -143,8 +143,10 @@ export const ReviewView = ({ game, review }: Props) => {
   const [explore, setExplore] = useState<Explore | null>(null);
   const exploreFen = explore ? currentFen(explore) : null;
   const outcome = explore ? outcomeOf(explore) : null;
+  const exploreToMove = sideToMove(exploreFen ?? undefined) ?? "w";
   const exploreEval = usePositionEval(exploreFen);
-  const freshEval = exploreEval.isPlaceholderData ? undefined : exploreEval.data;
+  const live = exploreEval.data;
+  const freshEval = exploreEval.isPlaceholderData ? undefined : live;
   const exploreBest = !outcome && freshEval?.bestUci ? freshEval.bestUci : null;
 
   const showExplore = (next: Explore | null) => {
@@ -209,7 +211,6 @@ export const ReviewView = ({ game, review }: Props) => {
     : moveArrows(move);
   const evalPly = lineMove ? lineMove.ply - 1 : ply;
   const reviewScore = scores[evalPly];
-  const live = exploreEval.data;
 
   const board = explore
     ? {
@@ -217,7 +218,7 @@ export const ReviewView = ({ game, review }: Props) => {
         arrows: exploreBest ? [arrowOf(exploreBest, ARROW.best)] : [],
         whiteWin: live?.whiteWin ?? null,
         scoreText: live ? formatScore(live.score) : null,
-        movable: outcome ? null : sideToMove(exploreFen ?? undefined),
+        movable: outcome ? null : exploreToMove,
         onMove: (uci: string) => showExplore(playMove(explore, uci)),
       }
     : {
@@ -271,9 +272,10 @@ export const ReviewView = ({ game, review }: Props) => {
         {explore && exploreFen ? (
           <ExplorePanel
             explore={explore}
-            toMove={sideToMove(exploreFen) ?? "w"}
+            toMove={exploreToMove}
             outcome={outcome}
-            failure={exploreEval.error}
+            failure={outcome ? null : exploreEval.error}
+            thinking={!outcome && exploreEval.isFetching}
             onEngineMove={
               exploreBest ? () => showExplore(playMove(explore, exploreBest)) : null
             }

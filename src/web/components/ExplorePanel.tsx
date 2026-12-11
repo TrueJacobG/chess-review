@@ -8,6 +8,7 @@ type Props = {
   toMove: "w" | "b";
   outcome: Outcome | null;
   failure: unknown;
+  thinking: boolean;
   onEngineMove: (() => void) | null;
   onUndo: () => void;
   onReset: () => void;
@@ -31,14 +32,8 @@ const Status = ({
       </div>
     );
   }
-  const text =
-    outcome === "checkmate"
-      ? t.checkmate
-      : outcome === "draw"
-        ? t.drawn
-        : toMove === "w"
-          ? t.whiteToMove
-          : t.blackToMove;
+  const outcomeText = { checkmate: t.checkmate, draw: t.drawn };
+  const text = outcome ? outcomeText[outcome] : t.toMove[toMove];
   return (
     <p className="text-sm text-muted" data-testid="explore-status">
       {text}
@@ -51,6 +46,7 @@ export const ExplorePanel = ({
   toMove,
   outcome,
   failure,
+  thinking,
   onEngineMove,
   onUndo,
   onReset,
@@ -80,9 +76,9 @@ export const ExplorePanel = ({
       <Button
         data-testid="explore-engine-move"
         disabled={onEngineMove === null}
-        onClick={() => onEngineMove?.()}
+        onClick={onEngineMove ?? undefined}
       >
-        {t.playEngineMove}
+        {thinking ? t.engineThinking : t.playEngineMove}
       </Button>
       <Button
         data-testid="explore-undo"

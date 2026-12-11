@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
@@ -361,6 +361,12 @@ describe("exploring from a mistake", () => {
       }),
     );
 
+  const clickEngineMove = async (user: ReturnType<typeof userEvent.setup>) => {
+    const button = screen.getByTestId("explore-engine-move");
+    await waitFor(() => expect(button).toBeEnabled());
+    await user.click(button);
+  };
+
   const startFromBetterMove = async () => {
     const user = userEvent.setup();
     renderApp(gameRoute);
@@ -387,11 +393,11 @@ describe("exploring from a mistake", () => {
     serveEngine();
     const user = await startFromBetterMove();
 
-    await user.click(await screen.findByTestId("explore-engine-move"));
+    await clickEngineMove(user);
     expect(await screen.findByTestId("explore-move-2")).toHaveTextContent("Nc6");
     expect(screen.getByTestId("explore-status")).toHaveTextContent("White to move");
 
-    await user.click(await screen.findByTestId("explore-engine-move"));
+    await clickEngineMove(user);
     expect(await screen.findByTestId("explore-move-3")).toHaveTextContent("Bc4");
   });
 
@@ -399,7 +405,7 @@ describe("exploring from a mistake", () => {
     serveGame();
     serveEngine();
     const user = await startFromBetterMove();
-    await user.click(await screen.findByTestId("explore-engine-move"));
+    await clickEngineMove(user);
     await screen.findByTestId("explore-move-2");
 
     await user.click(screen.getByTestId("explore-undo"));
