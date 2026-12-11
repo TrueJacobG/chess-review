@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Classification, GameDetail, MoveReviewDto } from "../../shared/api.ts";
+import { track } from "../analytics.ts";
 import { type LineStep, playLine, squaresOf } from "../chess.ts";
 import {
   currentFen,
@@ -151,6 +152,7 @@ export const ReviewView = ({ game, review }: Props) => {
 
   const showExplore = (next: Explore | null) => {
     if (!next) return false;
+    if (!explore) track("explore", "review");
     setExplore(next);
     return true;
   };

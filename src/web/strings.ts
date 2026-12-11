@@ -19,6 +19,10 @@ export const t = {
     },
   ],
   sourceLink: "Source on GitHub",
+  consentText:
+    "May we count which pages and buttons you use? Only an anonymous device id, never your games or username. It helps us decide what to improve.",
+  consentAccept: "Allow",
+  consentDecline: "No thanks",
   footerHosted:
     "Stockfish runs in your browser. Games come from the chess.com public API.",
   footerLocal:
