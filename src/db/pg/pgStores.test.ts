@@ -7,7 +7,7 @@ const url = process.env.CHESS_REVIEW_TEST_DATABASE_URL;
 
 const emptyTables = async (databaseUrl: string) => {
   const client = postgres(databaseUrl, { max: 1, onnotice: () => {} });
-  await client`truncate games, synced_months, device_players, game_reviews, move_reviews`;
+  await client`truncate games, synced_months, device_players, game_reviews, move_reviews, events`;
   await client.end();
 };
 

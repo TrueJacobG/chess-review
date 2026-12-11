@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
   doublePrecision,
@@ -101,4 +102,16 @@ export const moveReviews = pgTable(
       sql`${table.classification} in ('best', 'good', 'inaccuracy', 'mistake', 'blunder')`,
     ),
   ],
+);
+
+export const events = pgTable(
+  "events",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    deviceId: text("device_id").notNull(),
+    name: text("name").notNull(),
+    page: text("page").notNull(),
+    at: text("at").notNull(),
+  },
+  (table) => [index("events_at_idx").on(table.at)],
 );

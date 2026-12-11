@@ -1,5 +1,6 @@
 import { Chess } from "chess.js";
 import { afterEach, describe, expect, it } from "vitest";
+import { createEventStore } from "../db/eventStore.ts";
 import { createGameStore } from "../db/gameStore.ts";
 import { openDb } from "../db/open.ts";
 import { createReviewStore } from "../db/reviewStore.ts";
@@ -49,7 +50,11 @@ const server = async () => {
     depth: 18,
     now: () => new Date("2026-12-09T20:00:00.000Z"),
     sync: async () => ok({ monthsFetched: 0, gamesStored: 0, gamesSkipped: 0 }),
-    hosted: { newDeviceId: () => DEVICE, proxySecret: null },
+    hosted: {
+      newDeviceId: () => DEVICE,
+      proxySecret: null,
+      events: createEventStore(db),
+    },
   });
 };
 

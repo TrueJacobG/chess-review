@@ -25,6 +25,7 @@ import {
   type LineMove,
   reviewUploadSchema,
   type SyncSummaryDto,
+  usageEventSchema,
 } from "../shared/api.ts";
 import { isSite, type Player, parsePlayer } from "../shared/player.ts";
 import { computeStats } from "../stats/computeStats.ts";
@@ -259,7 +260,20 @@ export const createApp = (deps: AppDeps) => {
 
   app.get("/api/config", async () => ({ mode: deps.hosted ? "hosted" : "local" }));
 
-  if (deps.hosted) {
+  const { hosted } = deps;
+  if (hosted) {
+    app.post("/api/events", async (request, reply) => {
+      const event = usageEventSchema.safeParse(request.body);
+      if (!event.success)
+        return problem(reply, 400, "invalid-event", "Not a known event");
+      await hosted.events.record({
+        ...event.data,
+        deviceId: request.deviceId,
+        at: deps.now().toISOString(),
+      });
+      return reply.status(204).send();
+    });
+
     app.post<GameParams>(
       "/api/players/:site/:username/games/:uuid/review",
       async (request, reply) => {

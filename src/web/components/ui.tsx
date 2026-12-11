@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import { Link } from "react-router";
+import { resetConsent } from "../analytics.ts";
 import { useEngineDownload } from "../engine/download.ts";
 import { isHosted } from "../mode.ts";
 import { t } from "../strings.ts";
@@ -99,6 +100,16 @@ const Footer = () => (
   <footer className="border-t border-line">
     <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
       <p data-testid="footer-engine">{isHosted() ? t.footerHosted : t.footerLocal}</p>
+      {isHosted() && (
+        <button
+          type="button"
+          className="font-medium hover:text-fg"
+          data-testid="footer-consent"
+          onClick={resetConsent}
+        >
+          {t.consentChange}
+        </button>
+      )}
       <a
         href={SOURCE_URL}
         target="_blank"

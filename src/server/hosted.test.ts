@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { createEventStore } from "../db/eventStore.ts";
 import { createGameStore } from "../db/gameStore.ts";
 import { openDb } from "../db/open.ts";
 import { createReviewStore } from "../db/reviewStore.ts";
@@ -47,6 +48,7 @@ const build = async (mode: "hosted" | "local" = "hosted", proxySecret?: string) 
     time.now(),
   );
   const ids = [DEVICE_A, DEVICE_B];
+  const events = createEventStore(db);
   const app = createApp({
     games,
     reviews: createReviewStore(db),
@@ -59,11 +61,12 @@ const build = async (mode: "hosted" | "local" = "hosted", proxySecret?: string) 
           hosted: {
             newDeviceId: () => ids.shift() ?? "spent",
             proxySecret: proxySecret ?? null,
+            events,
           },
         }
       : {}),
   });
-  return { app, time };
+  return { app, time, events };
 };
 
 type TestApp = Awaited<ReturnType<typeof build>>["app"];
@@ -76,6 +79,71 @@ const open = async (mode?: "hosted" | "local", proxySecret?: string) => {
 afterEach(async () => {
   await Promise.all(opened.map((app) => app.close()));
   opened = [];
+});
+
+describe("usage events", () => {
+  it("records an event under the visitor's device", async () => {
+    const { app, events } = await open();
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/events",
+      headers: cookieOf(DEVICE_B),
+      payload: { name: "page_view", page: "player" },
+    });
+
+    expect(response.statusCode).toBe(204);
+    expect(await events.list()).toEqual([
+      {
+        deviceId: DEVICE_B,
+        name: "page_view",
+        page: "player",
+        at: "2026-12-09T20:00:00.000Z",
+      },
+    ]);
+  });
+
+  it.each([
+    ["an unknown name", { name: "clicked", page: "home" }],
+    ["an extra field", { name: "page_view", page: "player", username: "someone" }],
+  ])("rejects an event with %s", async (_case, payload) => {
+    const { app, events } = await open();
+
+    const response = await app.inject({ method: "POST", url: "/api/events", payload });
+
+    expect(response.statusCode).toBe(400);
+    expect(await events.list()).toEqual([]);
+  });
+
+  it("counts events apart from the read limit", async () => {
+    const { app } = await open();
+    const post = () =>
+      app.inject({
+        method: "POST",
+        url: "/api/events",
+        headers: cookieOf(DEVICE_A),
+        payload: { name: "page_view", page: "home" },
+      });
+    for (let sent = 0; sent < 600; sent += 1) await post();
+
+    const read = await app.inject({ url: "/api/players", headers: cookieOf(DEVICE_A) });
+
+    expect((await post()).statusCode).toBe(429);
+    expect(read.statusCode).toBe(200);
+  });
+
+  it("collects nothing in local mode", async () => {
+    const { app, events } = await open("local");
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/events",
+      payload: { name: "page_view", page: "home" },
+    });
+
+    expect(response.statusCode).toBe(404);
+    expect(await events.list()).toEqual([]);
+  });
 });
 
 describe("hosted mode", () => {

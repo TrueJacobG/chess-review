@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { pruneEvents } from "../db/eventStore.ts";
 import { openStores } from "../db/openStores.ts";
 import { createEngine } from "../engine/engine.ts";
 import { createEngineProvider } from "../engine/engineProvider.ts";
@@ -8,6 +9,8 @@ import { createApp, defaultStaticDir } from "../server/app.ts";
 import { createSources } from "../sync/sources.ts";
 import { syncPlayer } from "../sync/syncPlayer.ts";
 import { parseServeCli } from "./shared.ts";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const runServe = async (args: string[]): Promise<number> => {
   const cli = parseServeCli(args);
@@ -46,10 +49,18 @@ export const runServe = async (args: string[]): Promise<number> => {
     sync: (player) =>
       syncPlayer({ source: sources[player.site], store: games, now }, player),
     staticDir: defaultStaticDir(fileURLToPath(new URL("../..", import.meta.url))),
-    ...(mode === "hosted" ? { hosted: { newDeviceId: randomUUID, proxySecret } } : {}),
+    ...(mode === "hosted"
+      ? { hosted: { newDeviceId: randomUUID, proxySecret, events: stores.events } }
+      : {}),
   });
 
+  const prune = () =>
+    pruneEvents(stores.events, now()).catch((error: unknown) => app.log.error(error));
+  if (mode === "hosted") await prune();
+  const pruneDaily = mode === "hosted" ? setInterval(prune, DAY_MS) : undefined;
+
   const stop = async () => {
+    clearInterval(pruneDaily);
     engine.reset();
     await app.close();
     await stores.close();
