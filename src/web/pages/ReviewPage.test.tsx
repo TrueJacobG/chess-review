@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
@@ -361,6 +361,12 @@ describe("exploring from a mistake", () => {
       }),
     );
 
+  const clickEngineMove = async (user: ReturnType<typeof userEvent.setup>) => {
+    const button = screen.getByTestId("explore-engine-move");
+    await waitFor(() => expect(button).toBeEnabled());
+    await user.click(button);
+  };
+
   const startFromBetterMove = async () => {
     const user = userEvent.setup();
     renderApp(gameRoute);
@@ -369,37 +375,51 @@ describe("exploring from a mistake", () => {
     return user;
   };
 
-  it("plays the better move and lets Stockfish answer", async () => {
+  it("plays the better move and waits instead of answering", async () => {
     serveGame();
     serveEngine();
 
     await startFromBetterMove();
 
-    expect(await screen.findByTestId("explore-move-2")).toHaveTextContent("Nc6");
-    expect(screen.getByTestId("explore-move-1")).toHaveTextContent("Nf3");
-    expect(screen.getByTestId("explore-status")).toHaveTextContent("Your move");
     expect(await screen.findByTestId("eval-score")).toHaveTextContent("+0.30");
+    expect(screen.getByTestId("explore-move-1")).toHaveTextContent("Nf3");
+    expect(screen.getByTestId("explore-status")).toHaveTextContent("Black to move");
     expect(screen.getByTestId("eval-bar")).toHaveAttribute("data-white-win", "56");
+    expect(screen.queryByTestId("explore-move-2")).not.toBeInTheDocument();
   });
 
-  it("undoes the move and the reply", async () => {
+  it("plays the engine's move for either side on request", async () => {
     serveGame();
     serveEngine();
     const user = await startFromBetterMove();
+
+    await clickEngineMove(user);
+    expect(await screen.findByTestId("explore-move-2")).toHaveTextContent("Nc6");
+    expect(screen.getByTestId("explore-status")).toHaveTextContent("White to move");
+
+    await clickEngineMove(user);
+    expect(await screen.findByTestId("explore-move-3")).toHaveTextContent("Bc4");
+  });
+
+  it("undoes one move at a time", async () => {
+    serveGame();
+    serveEngine();
+    const user = await startFromBetterMove();
+    await clickEngineMove(user);
     await screen.findByTestId("explore-move-2");
 
     await user.click(screen.getByTestId("explore-undo"));
 
-    expect(screen.queryByTestId("explore-move-1")).not.toBeInTheDocument();
-    expect(screen.getByTestId("explore-undo")).toBeDisabled();
-    expect(screen.getByTestId("explore-status")).toHaveTextContent("Your move");
+    expect(screen.queryByTestId("explore-move-2")).not.toBeInTheDocument();
+    expect(screen.getByTestId("explore-move-1")).toHaveTextContent("Nf3");
+    expect(screen.getByTestId("explore-status")).toHaveTextContent("Black to move");
   });
 
   it("resets, then returns to the game with Esc", async () => {
     serveGame();
     serveEngine();
     const user = await startFromBetterMove();
-    await screen.findByTestId("explore-move-2");
+    await screen.findByTestId("explore-move-1");
 
     await user.click(screen.getByTestId("explore-reset"));
     expect(screen.queryByTestId("explore-move-1")).not.toBeInTheDocument();
@@ -417,6 +437,7 @@ describe("exploring from a mistake", () => {
 
     expect(await screen.findByTestId("explore-error")).toHaveTextContent("Stockfish");
     expect(screen.getByTestId("explore-retry")).toBeInTheDocument();
+    expect(screen.getByTestId("explore-engine-move")).toBeDisabled();
   });
 
   it("offers no exploring shortcut for a good move", async () => {

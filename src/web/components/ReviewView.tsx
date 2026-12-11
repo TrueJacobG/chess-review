@@ -1,11 +1,18 @@
 import { useState } from "react";
 import type { Classification, GameDetail, MoveReviewDto } from "../../shared/api.ts";
 import { type LineStep, playLine, squaresOf } from "../chess.ts";
-import { currentFen, turnOf } from "../explore.ts";
+import {
+  currentFen,
+  type Explore,
+  outcomeOf,
+  playMove,
+  resetExplore,
+  startExplore,
+  undoExplore,
+} from "../explore.ts";
 import { formatScore, moveLabel } from "../format.ts";
 import { usePositionEval } from "../queries.ts";
 import { t } from "../strings.ts";
-import { useExplore } from "../useExplore.ts";
 import { useKeys } from "../useKeys.ts";
 import { BoardControls } from "./BoardControls.tsx";
 import { type Arrow, BoardPanel } from "./BoardPanel.tsx";
@@ -133,11 +140,21 @@ export const ReviewView = ({ game, review }: Props) => {
   const [ply, setPly] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [line, setLine] = useState<LineMode | null>(null);
-  const explorer = useExplore();
-  const { explore } = explorer;
+  const [explore, setExplore] = useState<Explore | null>(null);
   const exploreFen = explore ? currentFen(explore) : null;
-  const exploreTurn = explore ? turnOf(explore) : null;
+  const outcome = explore ? outcomeOf(explore) : null;
+  const exploreToMove = sideToMove(exploreFen ?? undefined) ?? "w";
   const exploreEval = usePositionEval(exploreFen);
+  const live = exploreEval.data;
+  const freshEval = exploreEval.isPlaceholderData ? undefined : live;
+  const exploreBest = !outcome && freshEval?.bestUci ? freshEval.bestUci : null;
+
+  const showExplore = (next: Explore | null) => {
+    if (!next) return false;
+    setExplore(next);
+    return true;
+  };
+  const exitExplore = () => setExplore(null);
 
   const move = moves[ply - 1];
   const lineMove = line ? moves[line.ply - 1] : undefined;
@@ -150,7 +167,7 @@ export const ReviewView = ({ game, review }: Props) => {
     ownErrors.findLast((candidate) => candidate.ply < ply) ?? ownErrors.at(-1);
 
   const goTo = (target: number) => {
-    explorer.exit();
+    exitExplore();
     setLine(null);
     setPly(clamp(target, moves.length));
   };
@@ -169,7 +186,7 @@ export const ReviewView = ({ game, review }: Props) => {
     End: () => step(moves.length),
     f: () => setFlipped((current) => !current),
     Escape: () => {
-      explorer.exit();
+      exitExplore();
       setLine(null);
     },
   });
@@ -194,8 +211,6 @@ export const ReviewView = ({ game, review }: Props) => {
     : moveArrows(move);
   const evalPly = lineMove ? lineMove.ply - 1 : ply;
   const reviewScore = scores[evalPly];
-  const live = exploreEval.data;
-  const exploreBest = exploreTurn?.kind === "you" && live?.bestUci ? live.bestUci : null;
 
   const board = explore
     ? {
@@ -203,8 +218,8 @@ export const ReviewView = ({ game, review }: Props) => {
         arrows: exploreBest ? [arrowOf(exploreBest, ARROW.best)] : [],
         whiteWin: live?.whiteWin ?? null,
         scoreText: live ? formatScore(live.score) : null,
-        movable: exploreTurn?.kind === "you" ? explore.you : null,
-        onMove: explorer.move,
+        movable: outcome ? null : exploreToMove,
+        onMove: (uci: string) => showExplore(playMove(explore, uci)),
       }
     : {
         fen: reviewFen,
@@ -212,7 +227,8 @@ export const ReviewView = ({ game, review }: Props) => {
         whiteWin: wins[evalPly] ?? null,
         scoreText: reviewScore ? formatScore(reviewScore) : null,
         movable: sideToMove(reviewFen),
-        onMove: (uci: string) => (reviewFen ? explorer.start(reviewFen, uci) : false),
+        onMove: (uci: string) =>
+          reviewFen ? showExplore(startExplore(reviewFen, uci)) : false,
       };
 
   return (
@@ -253,15 +269,20 @@ export const ReviewView = ({ game, review }: Props) => {
             classification: played.classification,
           }))}
         />
-        {explore && exploreTurn ? (
+        {explore && exploreFen ? (
           <ExplorePanel
             explore={explore}
-            turn={exploreTurn}
-            failure={explorer.failure}
-            onUndo={explorer.undo}
-            onReset={explorer.reset}
-            onRetry={explorer.retry}
-            onExit={explorer.exit}
+            toMove={exploreToMove}
+            outcome={outcome}
+            failure={outcome ? null : exploreEval.error}
+            thinking={!outcome && exploreEval.isFetching}
+            onEngineMove={
+              exploreBest ? () => showExplore(playMove(explore, exploreBest)) : null
+            }
+            onUndo={() => setExplore(undoExplore(explore))}
+            onReset={() => setExplore(resetExplore(explore))}
+            onRetry={() => void exploreEval.refetch()}
+            onExit={exitExplore}
           />
         ) : lineMove && line ? (
           <LinePanel
@@ -277,7 +298,7 @@ export const ReviewView = ({ game, review }: Props) => {
               move={move}
               onPlayLine={() => setLine({ ply, index: 0 })}
               onPlayFromBest={() => {
-                if (move.bestUci) explorer.start(move.fenBefore, move.bestUci);
+                if (move.bestUci) showExplore(startExplore(move.fenBefore, move.bestUci));
               }}
             />
           )
