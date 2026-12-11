@@ -6,6 +6,11 @@ export type Player = { site: Site; username: string };
 
 export const DEFAULT_SITE: Site = "chesscom";
 
+export const SITE_NAME: Record<Site, string> = {
+  chesscom: "chess.com",
+  lichess: "Lichess",
+};
+
 const NAME: Record<Site, RegExp> = {
   chesscom: /^[A-Za-z0-9_-]{3,25}$/,
   lichess: /^[A-Za-z0-9_-]{2,30}$/,

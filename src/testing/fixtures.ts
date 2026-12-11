@@ -1,7 +1,6 @@
-import type { ClientError } from "../chesscom/client.ts";
 import type { Game } from "../chesscom/game.ts";
 import { err, ok } from "../result.ts";
-import type { GameSource } from "../sync/source.ts";
+import type { ClientError, GameSource } from "../sync/source.ts";
 
 export const rawGame = (overrides: Record<string, unknown> = {}) => ({
   url: "https://www.chess.com/game/live/100",
@@ -48,6 +47,7 @@ type FakeClientOptions = {
   skipped?: Record<string, number>;
   failOn?: Record<string, ClientError>;
   unknownPlayer?: boolean;
+  ongoing?: string[];
 };
 
 export const fakeClient = (
@@ -68,6 +68,7 @@ export const fakeClient = (
       return ok({
         games: months[month] ?? [],
         skipped: options.skipped?.[month] ?? 0,
+        complete: !options.ongoing?.includes(month),
       });
     },
   };

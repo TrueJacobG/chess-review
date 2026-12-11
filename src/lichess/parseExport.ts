@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Game, Side } from "../chesscom/game.ts";
-import type { Archive } from "../chesscom/parseArchive.ts";
 import { err, ok, type Result } from "../result.ts";
+import type { Month } from "../sync/source.ts";
 
 const player = z.object({
   user: z.object({ name: z.string() }).optional(),
@@ -28,7 +28,8 @@ const exportedGame = z.object({
 type Exported = z.infer<typeof exportedGame>;
 type Player = z.infer<typeof player>;
 
-const NOT_PLAYED = new Set(["created", "started", "aborted", "noStart", "unknownFinish"]);
+const NOT_PLAYED = new Set(["aborted", "noStart", "unknownFinish"]);
+const ONGOING = new Set(["created", "started"]);
 const TIME_CLASS: Record<string, string> = {
   ultraBullet: "bullet",
   bullet: "bullet",
@@ -83,6 +84,8 @@ const toGame = (game: Exported): Game => ({
   finalFen: game.lastFen ?? null,
 });
 
+const isOngoing = (game: Exported) => ONGOING.has(game.status);
+
 const isReviewable = (game: Exported) =>
   game.variant === "standard" && !NOT_PLAYED.has(game.status);
 
@@ -95,11 +98,16 @@ const parseLine = (line: string): Exported | null => {
   }
 };
 
-export const parseExport = (body: string): Result<Archive, "invalid-response"> => {
+export const parseExport = (body: string): Result<Month, "invalid-response"> => {
   const lines = body.split("\n").filter((line) => line.trim() !== "");
   const exported = lines.map(parseLine);
   const valid = exported.filter((game) => game !== null);
   if (valid.length !== exported.length) return err("invalid-response");
-  const games = valid.filter(isReviewable).map(toGame);
-  return ok({ games, skipped: valid.length - games.length });
+  const finished = valid.filter((game) => !isOngoing(game));
+  const games = finished.filter(isReviewable).map(toGame);
+  return ok({
+    games,
+    skipped: finished.length - games.length,
+    complete: finished.length === valid.length,
+  });
 };

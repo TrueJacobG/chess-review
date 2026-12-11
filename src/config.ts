@@ -1,6 +1,12 @@
 import { availableParallelism } from "node:os";
 import { err, ok, type Result } from "./result.ts";
-import { DEFAULT_SITE, isSite, parsePlayer, type Site } from "./shared/player.ts";
+import {
+  DEFAULT_SITE,
+  isSite,
+  parsePlayer,
+  SITE_NAME,
+  type Site,
+} from "./shared/player.ts";
 
 const VERSION = "0.1.0";
 const REPO_URL = "https://github.com/TrueJacobG/chess-review";
@@ -132,7 +138,9 @@ export const loadConfig = ({
     return err([`site must be chesscom or lichess, got "${rawSite}"`]);
   const player = rawUsername === undefined ? null : parsePlayer(rawUsername, rawSite);
   if (rawUsername !== undefined && player === null) {
-    return err([`username "${rawUsername}" is not a valid ${rawSite} username`]);
+    return err([
+      `username "${rawUsername}" is not a valid ${SITE_NAME[rawSite]} username (letters, digits, "_" or "-")`,
+    ]);
   }
   const username = player?.username ?? null;
   const site = player?.site ?? rawSite;

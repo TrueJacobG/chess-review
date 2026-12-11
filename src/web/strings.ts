@@ -1,3 +1,5 @@
+import { SITE_NAME } from "../shared/player.ts";
+
 export const t = {
   appName: "chess-review",
   engineDownload: (percent: number) =>
@@ -23,7 +25,7 @@ export const t = {
     "Stockfish runs in your browser. Games come from the chess.com and Lichess public APIs.",
   footerLocal:
     "Stockfish runs on your machine. Games come from the chess.com and Lichess public APIs.",
-  siteName: { chesscom: "chess.com", lichess: "Lichess" },
+  siteName: SITE_NAME,
   siteLabel: "Site",
   searchLabel: (site: string) => `${site} player`,
   searchPlaceholder: "player name or profile link",

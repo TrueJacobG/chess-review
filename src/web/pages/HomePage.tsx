@@ -67,8 +67,11 @@ const RecentList = ({ players, filter }: { players: Player[]; filter: string }) 
 };
 
 const SitePicker = ({ site, onPick }: { site: Site; onPick: (site: Site) => void }) => (
-  <div className="mt-6 flex items-center gap-2 text-sm text-muted">
-    {t.siteLabel}
+  <fieldset
+    aria-label={t.siteLabel}
+    className="mt-6 flex items-center gap-2 border-0 p-0 text-sm text-muted"
+  >
+    <span aria-hidden="true">{t.siteLabel}</span>
     {siteSchema.options.map((option) => (
       <Button
         key={option}
@@ -80,7 +83,7 @@ const SitePicker = ({ site, onPick }: { site: Site; onPick: (site: Site) => void
         {t.siteName[option]}
       </Button>
     ))}
-  </div>
+  </fieldset>
 );
 
 export const HomePage = () => {

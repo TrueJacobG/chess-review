@@ -1,7 +1,7 @@
-import type { ClientError } from "../chesscom/client.ts";
 import { ok, type Result } from "../result.ts";
 import type { SyncSummaryDto } from "../shared/api.ts";
 import { type Player, playerKey } from "../shared/player.ts";
+import type { ClientError } from "../sync/source.ts";
 
 type SyncResult = Result<SyncSummaryDto, ClientError>;
 

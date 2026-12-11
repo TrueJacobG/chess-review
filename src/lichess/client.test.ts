@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { FetchLike } from "../chesscom/client.ts";
+import type { FetchLike } from "../sync/source.ts";
 import { createLichessClient } from "./client.ts";
 
 const userAgent = "chess-review (tester)";
@@ -43,6 +43,22 @@ describe("Lichess client", () => {
     expect(requests[0]?.headers.get("user-agent")).toBe(userAgent);
   });
 
+  it("starts the month list at 2013 for older accounts", async () => {
+    const { fetchLike } = stubFetch(() =>
+      Response.json({ id: "player", createdAt: Date.UTC(2011, 5, 1) }),
+    );
+    const client = createLichessClient({
+      fetch: fetchLike,
+      userAgent,
+      now: () => new Date("2013-02-10T00:00:00.000Z"),
+    });
+
+    expect(await client.listMonths("player")).toEqual({
+      ok: true,
+      value: ["2013-01", "2013-02"],
+    });
+  });
+
   it("downloads one month of games as NDJSON", async () => {
     const { fetchLike, requests } = stubFetch(() => new Response(`${game}\n`));
     const client = createLichessClient({ fetch: fetchLike, userAgent, now });
@@ -56,6 +72,8 @@ describe("Lichess client", () => {
     expect(url.searchParams.get("until")).toBe(String(Date.UTC(2024, 2, 1) - 1));
     expect(url.searchParams.get("pgnInJson")).toBe("true");
     expect(url.searchParams.get("clocks")).toBe("true");
+    expect(url.searchParams.get("ongoing")).toBe("true");
+    expect(url.searchParams.get("lastFen")).toBe("true");
     expect(requests[0]?.headers.get("accept")).toBe("application/x-ndjson");
   });
 

@@ -37,6 +37,7 @@ describe("parseExport", () => {
     const { games, skipped } = parsed(exported());
 
     expect(skipped).toBe(0);
+    expect(parsed(exported()).complete).toBe(true);
     expect(games).toEqual([
       {
         uuid: "AbCd1234",
@@ -118,8 +119,22 @@ describe("parseExport", () => {
     expect(skipped).toBe(3);
   });
 
+  it("leaves out games still being played and marks the month unfinished", () => {
+    const month = parsed(
+      exported({ status: "started", winner: undefined }),
+      exported({ id: "Done1234" }),
+    );
+
+    expect(month.games.map((game) => game.uuid)).toEqual(["Done1234"]);
+    expect(month.skipped).toBe(0);
+    expect(month.complete).toBe(false);
+  });
+
   it("reads an empty export", () => {
-    expect(parseExport("")).toEqual({ ok: true, value: { games: [], skipped: 0 } });
+    expect(parseExport("")).toEqual({
+      ok: true,
+      value: { games: [], skipped: 0, complete: true },
+    });
   });
 
   it("rejects a line that is not a game", () => {

@@ -197,4 +197,23 @@ describe("syncPlayer", () => {
     expect((await store.syncedMonths(lichess)).size).toBe(3);
     expect((await store.syncedMonths(player)).size).toBe(0);
   });
+
+  it("fetches a month again while it still has unfinished games", async () => {
+    await syncPlayer(
+      {
+        source: fakeClient(games, { ongoing: ["2024-01"] }).client,
+        store,
+        now: at("2024-03-15T10:00:00.000Z"),
+      },
+      player,
+    );
+    const { client, calls } = fakeClient(games);
+
+    await syncPlayer(
+      { source: client, store, now: at("2024-03-16T10:00:00.000Z") },
+      player,
+    );
+
+    expect(calls).toEqual([`list:${user}`, "get:2024-01", "get:2024-03"]);
+  });
 });

@@ -1,9 +1,9 @@
-import type { ClientError } from "../chesscom/client.ts";
 import type { Config } from "../config.ts";
 import { LOCAL_DEVICE } from "../db/device.ts";
 import type { GameStore } from "../db/gameStore.ts";
 import { openStores } from "../db/openStores.ts";
-import type { Player, Site } from "../shared/player.ts";
+import { type Player, SITE_NAME, type Site } from "../shared/player.ts";
+import type { ClientError } from "../sync/source.ts";
 import { createSources } from "../sync/sources.ts";
 import { syncPlayer } from "../sync/syncPlayer.ts";
 import { parseCli } from "./shared.ts";
@@ -11,8 +11,6 @@ import { parseCli } from "./shared.ts";
 const never = (value: never): never => {
   throw new Error(`Unhandled case: ${String(value)}`);
 };
-
-const SITE_NAME: Record<Site, string> = { chesscom: "chess.com", lichess: "Lichess" };
 
 const describeError = (error: ClientError, site: Site): string => {
   const name = SITE_NAME[site];
