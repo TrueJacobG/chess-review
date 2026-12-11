@@ -70,7 +70,12 @@ const PasteForm = ({ text, side, running, onText, onSide, onSubmit }: FormProps)
     />
     <div className="flex flex-wrap items-center justify-between gap-3">
       <SidePicker side={side} onPick={onSide} />
-      <Button type="submit" variant="primary" data-testid="pgn-analyze" disabled={running}>
+      <Button
+        type="submit"
+        variant="primary"
+        data-testid="pgn-analyze"
+        disabled={running}
+      >
         {t.analyze}
       </Button>
     </div>
@@ -90,7 +95,10 @@ const Result = ({
     <h1 className="text-2xl font-semibold tracking-tight" data-testid="paste-title">
       {t.pastedVersus(game.headers.White ?? t.white, game.headers.Black ?? t.black)}
     </h1>
-    <ReviewView game={pastedSummary(game.headers, side, review.accuracy)} review={review} />
+    <ReviewView
+      game={pastedSummary(game.headers, side, review.accuracy)}
+      review={review}
+    />
   </>
 );
 

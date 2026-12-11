@@ -89,9 +89,12 @@ export const HomePage = () => {
             data-testid="player-search"
             value={value}
             onChange={(event) => setValue(event.target.value)}
+            type="search"
             autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
             spellCheck={false}
-            className="h-10 flex-1 bg-transparent px-3 text-base outline-none placeholder:text-muted"
+            className="h-10 flex-1 bg-transparent px-3 text-base outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:appearance-none"
             // biome-ignore lint/a11y/noAutofocus: the search box is the whole page
             autoFocus
           />
