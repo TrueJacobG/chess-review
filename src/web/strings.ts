@@ -149,6 +149,7 @@ export const t = {
       "chess.com answered with an error. Try again later.",
     "urn:chess-review:invalid-username": "That is not a valid chess.com username.",
     "urn:chess-review:invalid-review": "The analysis did not match this game. Try again.",
+    "urn:chess-review:forbidden": "Open this site through its public address.",
     "urn:chess-review:rate-limited":
       "Too many requests from your network. Try again in an hour.",
     "urn:chess-review:upload-failed": "Could not save the analysis. Try again.",

@@ -13,7 +13,15 @@ export const runServe = async (args: string[]): Promise<number> => {
   const cli = parseServeCli(args);
   if (!cli.ok) return cli.error;
   const { config } = cli.value;
-  const { username, userAgent, port, host, mode, engine: engineConfig } = config;
+  const {
+    username,
+    userAgent,
+    port,
+    host,
+    mode,
+    proxySecret,
+    engine: engineConfig,
+  } = config;
 
   const stores = await openStores(config);
   const { games } = stores;
@@ -36,7 +44,7 @@ export const runServe = async (args: string[]): Promise<number> => {
     now,
     sync: (player) => syncPlayer({ client, store: games, now }, player),
     staticDir: defaultStaticDir(fileURLToPath(new URL("../..", import.meta.url))),
-    ...(mode === "hosted" ? { hosted: { newDeviceId: randomUUID } } : {}),
+    ...(mode === "hosted" ? { hosted: { newDeviceId: randomUUID, proxySecret } } : {}),
   });
 
   const stop = async () => {

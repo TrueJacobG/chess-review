@@ -82,7 +82,7 @@ Dependency direction: `cli` and `server` depend on everything below them. `analy
 - Never edit a merged migration in `drizzle/` or `drizzle-pg/`. Change `src/db/schema.ts` and run `pnpm db:generate`, or `src/db/pg/schema.ts` and `pnpm db:generate:pg`. Keep both schemas in step.
 - Store behavior is tested once in `src/db/storeContract.ts` and run against SQLite and Postgres. The Postgres run is skipped unless `CHESS_REVIEW_TEST_DATABASE_URL` is set; CI sets it with a service container. It truncates that database, so never point it at real data.
 - `pnpm-workspace.yaml` sets `allowBuilds` for esbuild. Removing it breaks `pnpm install` in CI.
-- Local mode binds to `127.0.0.1` and has no auth. Only `CHESS_REVIEW_MODE=hosted` may bind elsewhere: it separates devices by cookie, rate-limits by address (`CF-Connecting-IP`) and never runs Stockfish on the server. Stockfish WASM comes from the `stockfish` npm package; `vite.config.ts` copies the two builds into `dist/web/engine`.
+- Local mode binds to `127.0.0.1` and has no auth. Only `CHESS_REVIEW_MODE=hosted` may bind elsewhere: it separates devices by cookie, rate-limits by address (`CF-Connecting-IP`, or `x-chess-client-ip` when `CHESS_REVIEW_PROXY_SECRET` is set and every request must carry the secret) and never runs Stockfish on the server. Stockfish WASM comes from the `stockfish` npm package; `vite.config.ts` copies the two builds into `dist/web/engine`.
 - `.env*`, `data/`, `*.db` and `dist/` are git-ignored. Never commit a database or personal data.
 
 ## Adding things

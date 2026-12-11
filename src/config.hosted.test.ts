@@ -40,4 +40,45 @@ describe("loadConfig hosted mode", () => {
       error: ["host can only change with CHESS_REVIEW_MODE=hosted"],
     });
   });
+
+  it("reads a proxy secret in hosted mode", () => {
+    const secret = "s".repeat(32);
+    const result = loadConfig({
+      env: { CHESS_REVIEW_MODE: "hosted", CHESS_REVIEW_PROXY_SECRET: secret },
+      flags: {},
+    });
+
+    expect(result).toMatchObject({ ok: true, value: { proxySecret: secret } });
+  });
+
+  it("has no proxy secret by default", () => {
+    expect(loadConfig({ env: {}, flags: {} })).toMatchObject({
+      ok: true,
+      value: { proxySecret: null },
+    });
+  });
+
+  it("rejects a short proxy secret", () => {
+    const result = loadConfig({
+      env: { CHESS_REVIEW_MODE: "hosted", CHESS_REVIEW_PROXY_SECRET: "short" },
+      flags: {},
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      error: ["proxy secret must be at least 32 characters"],
+    });
+  });
+
+  it("refuses a proxy secret outside hosted mode", () => {
+    const result = loadConfig({
+      env: { CHESS_REVIEW_PROXY_SECRET: "s".repeat(32) },
+      flags: {},
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      error: ["proxy secret can only be set with CHESS_REVIEW_MODE=hosted"],
+    });
+  });
 });

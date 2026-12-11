@@ -46,7 +46,7 @@ const server = async () => {
     depth: 18,
     now: () => new Date("2026-12-09T20:00:00.000Z"),
     sync: async () => ok({ monthsFetched: 0, gamesStored: 0, gamesSkipped: 0 }),
-    hosted: { newDeviceId: () => DEVICE },
+    hosted: { newDeviceId: () => DEVICE, proxySecret: null },
   });
 };
 

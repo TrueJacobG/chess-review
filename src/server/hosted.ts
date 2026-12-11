@@ -1,8 +1,9 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { sendProblem } from "./problem.ts";
 import { createRateLimiter, type RateLimiter } from "./rateLimiter.ts";
 
-export type HostedDeps = { newDeviceId: () => string };
+export type HostedDeps = { newDeviceId: () => string; proxySecret: string | null };
 
 type Bucket = "sync" | "upload" | "read";
 
@@ -30,14 +31,29 @@ const bucketOf = (request: FastifyRequest): Bucket => {
   return request.url.endsWith("/review") ? "upload" : "read";
 };
 
-const clientAddress = (request: FastifyRequest) => {
-  const forwarded = request.headers["cf-connecting-ip"];
-  return typeof forwarded === "string" && forwarded !== "" ? forwarded : request.ip;
+const PROXY_SECRET_HEADER = "x-chess-proxy-secret";
+const PROXY_CLIENT_HEADER = "x-chess-client-ip";
+
+const digest = (value: string) => createHash("sha256").update(value).digest();
+
+const hasSecret = (request: FastifyRequest, secret: string) => {
+  const sent = request.headers[PROXY_SECRET_HEADER];
+  return typeof sent === "string" && timingSafeEqual(digest(sent), digest(secret));
 };
+
+const headerValue = (request: FastifyRequest, name: string) => {
+  const value = request.headers[name];
+  return typeof value === "string" && value !== "" ? value : null;
+};
+
+const clientAddress = (request: FastifyRequest, behindProxy: boolean) =>
+  (behindProxy
+    ? headerValue(request, PROXY_CLIENT_HEADER)
+    : headerValue(request, "cf-connecting-ip")) ?? request.ip;
 
 export const registerHosted = (
   app: FastifyInstance,
-  { newDeviceId }: HostedDeps,
+  { newDeviceId, proxySecret }: HostedDeps,
   now: () => Date,
 ) => {
   const limiters: Record<Bucket, RateLimiter> = {
@@ -47,11 +63,14 @@ export const registerHosted = (
   };
 
   app.addHook("onRequest", async (request, reply) => {
+    if (proxySecret !== null && !hasSecret(request, proxySecret)) {
+      return sendProblem(reply, 403, "forbidden", "Use the public address of this site");
+    }
     const known = deviceFromCookie(request.headers.cookie);
     request.deviceId = known ?? newDeviceId();
     if (!known) reply.header("set-cookie", deviceCookie(request.deviceId));
     if (!request.url.startsWith("/api/")) return;
-    if (!limiters[bucketOf(request)].take(clientAddress(request))) {
+    if (!limiters[bucketOf(request)].take(clientAddress(request, proxySecret !== null))) {
       return sendProblem(
         reply,
         429,
