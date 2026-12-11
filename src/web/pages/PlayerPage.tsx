@@ -238,14 +238,18 @@ const Actions = ({ player }: { player: Player }) => {
         </Button>
       </div>
       <div className="flex flex-wrap justify-end gap-3 text-xs text-muted">
-        {syncing && <span data-testid="syncing">{t.syncing}</span>}
+        {syncing && (
+          <span data-testid="syncing">{t.syncing(t.siteName[player.site])}</span>
+        )}
         {!syncing && syncError && (
           <span role="alert" className="text-loss" data-testid="sync-error">
             {describeError(syncError)}
           </span>
         )}
         {!syncing && !syncError && auto.data && (
-          <span data-testid="sync-done">{t.syncDone(auto.data.gamesStored)}</span>
+          <span data-testid="sync-done">
+            {t.syncDone(auto.data.gamesStored, t.siteName[player.site])}
+          </span>
         )}
         {batch.data && (
           <span data-testid="batch-queued">{t.batchQueued(batch.data.queued)}</span>
@@ -284,7 +288,7 @@ const History = ({ player, filter }: { player: Player; filter: GamesFilter }) =>
         className="rounded-xl border border-dashed border-line p-8 text-center text-sm text-muted"
         data-testid={filtered ? "empty-filtered" : "empty"}
       >
-        {filtered ? t.emptyFiltered : t.emptyGames}
+        {filtered ? t.emptyFiltered : t.emptyGames(t.siteName[player.site])}
       </p>
     );
   }

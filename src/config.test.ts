@@ -9,10 +9,41 @@ describe("loadConfig", () => {
       ok: true,
       value: {
         username: "player",
+        site: "chesscom",
         dbPath: "data/chess-review.db",
         userAgent: "chess-review/0.1.0 (+https://github.com/TrueJacobG/chess-review)",
       },
     });
+  });
+
+  it("takes the site from the flag", () => {
+    const result = loadConfig({
+      env: {},
+      flags: { username: "Player", site: "lichess" },
+    });
+
+    expect(result).toMatchObject({
+      ok: true,
+      value: { username: "player", site: "lichess" },
+    });
+  });
+
+  it("takes the site from a Lichess profile link", () => {
+    const result = loadConfig({
+      env: {},
+      flags: { username: "https://lichess.org/@/SomePlayer" },
+    });
+
+    expect(result).toMatchObject({
+      ok: true,
+      value: { username: "someplayer", site: "lichess" },
+    });
+  });
+
+  it("rejects an unknown site", () => {
+    const result = loadConfig({ env: {}, flags: { username: "player", site: "fics" } });
+
+    expect(!result.ok && result.error[0]).toContain("site");
   });
 
   it("reads everything from environment variables", () => {

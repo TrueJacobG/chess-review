@@ -1,6 +1,6 @@
-import type { ChessComClient, ClientError } from "../chesscom/client.ts";
 import type { Game } from "../chesscom/game.ts";
 import { err, ok } from "../result.ts";
+import type { ClientError, GameSource } from "../sync/source.ts";
 
 export const rawGame = (overrides: Record<string, unknown> = {}) => ({
   url: "https://www.chess.com/game/live/100",
@@ -43,15 +43,11 @@ export const game = (overrides: Partial<Game> = {}): Game => ({
   ...overrides,
 });
 
-export const archiveUrl = (username: string, month: string) =>
-  `https://api.chess.com/pub/player/${username}/games/${month.replace("-", "/")}`;
-
-const monthOf = (url: string) => url.split("/").slice(-2).join("-");
-
 type FakeClientOptions = {
   skipped?: Record<string, number>;
   failOn?: Record<string, ClientError>;
   unknownPlayer?: boolean;
+  ongoing?: string[];
 };
 
 export const fakeClient = (
@@ -59,24 +55,20 @@ export const fakeClient = (
   options: FakeClientOptions = {},
 ) => {
   const calls: string[] = [];
-  const client: ChessComClient = {
-    listArchives: async (username) => {
+  const client: GameSource = {
+    listMonths: async (username) => {
       calls.push(`list:${username}`);
       if (options.unknownPlayer) return err("not-found");
-      return ok(
-        Object.keys(months)
-          .sort()
-          .map((month) => archiveUrl(username, month)),
-      );
+      return ok(Object.keys(months).toSorted());
     },
-    getArchive: async (url) => {
-      const month = monthOf(url);
+    getMonth: async (_username, month) => {
       calls.push(`get:${month}`);
       const failure = options.failOn?.[month];
       if (failure) return err(failure);
       return ok({
         games: months[month] ?? [],
         skipped: options.skipped?.[month] ?? 0,
+        complete: !options.ongoing?.includes(month),
       });
     },
   };

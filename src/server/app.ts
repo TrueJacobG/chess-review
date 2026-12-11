@@ -12,7 +12,6 @@ import { analyzePosition } from "../analysis/analyzePosition.ts";
 import { parseGame } from "../analysis/parseGame.ts";
 import { reviewFromEvals } from "../analysis/reviewFromEvals.ts";
 import { colorOf } from "../analysis/summary.ts";
-import type { ClientError } from "../chesscom/client.ts";
 import type { Game } from "../chesscom/game.ts";
 import { LOCAL_DEVICE } from "../db/device.ts";
 import type { GameStore } from "../db/gameStore.ts";
@@ -31,6 +30,7 @@ import {
 import { isSite, type Player, parsePlayer } from "../shared/player.ts";
 import { computeStats } from "../stats/computeStats.ts";
 import { loadReviews } from "../stats/loadReviews.ts";
+import type { ClientError } from "../sync/source.ts";
 import { buildHistory, pageOf } from "./history.ts";
 import { type HostedDeps, registerHosted } from "./hosted.ts";
 import { sendProblem } from "./problem.ts";

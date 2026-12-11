@@ -4,7 +4,7 @@ Guide for AI coding agents working in this repository. Humans: see [README.md](R
 
 ## What this is
 
-`chess-review` is a local tool for chess.com players. It downloads your games, reviews them with a locally installed Stockfish, and shows the result in a CLI and a web view on localhost. Everything stays on the user's machine. Standard chess only.
+`chess-review` is a local tool for chess.com and Lichess players. It downloads your games, reviews them with a locally installed Stockfish, and shows the result in a CLI and a web view on localhost. Everything stays on the user's machine. Standard chess only.
 
 ## Commands
 
@@ -35,7 +35,8 @@ Before you say a change is done, `pnpm format && pnpm lint && pnpm typecheck && 
 ```text
 src/
 ├── chesscom/   PubAPI client, response parsing, game type, result outcome (win/loss/draw)
-├── sync/       syncPlayer: which months to fetch, saves them
+├── lichess/    game export client (NDJSON per month) and parsing into the same game type
+├── sync/       syncPlayer over a per-site GameSource: which months to fetch, saves them
 ├── db/         Drizzle schemas (SQLite, pg/ for Postgres), openStores, gameStore, reviewStore, storeContract
 ├── engine/     UCI wrapper: Transport (injectable) -> Engine, parseInfo, spawnTransport, engineProvider
 ├── analysis/   win percent, classification, accuracy, parseGame, reviewGame, analyzeGame, analyzeAndStore, analysisQueue, reviewFromEvals
@@ -57,7 +58,7 @@ Dependency direction: `cli` and `server` depend on everything below them. `analy
 - TypeScript strict, ESM with `.ts` import extensions. No `any`, no `as` casts, no non-null `!`, no `enum`. Use `import type` for types.
 - Domain code returns `Result<T, E>` from `src/result.ts` (`ok`, `err`). Only boundaries (CLI, server) turn errors into messages or status codes.
 - Plain functions and factories (`createX(deps)`), no classes. Dependencies are passed in: the HTTP client, the stores, `now`, the engine transport. Never read the clock or spawn processes inside domain code.
-- Validate outside data with Zod: chess.com responses, DB JSON columns, API responses in the web client.
+- Validate outside data with Zod: chess.com and Lichess responses, DB JSON columns, API responses in the web client.
 - No comments except a short module header or `TODO:`. Reasoning goes in the commit message.
 - Don't use mutating array methods on shared data. Prefer `toSorted`, `slice`, `flatMap`.
 - Web: Tailwind v4 (`@tailwindcss/vite`). Design tokens (`bg-page`, `bg-surface`, `border-line`, `text-muted`, `text-accent`, classification colors) are defined in `styles.css` and switch with `prefers-color-scheme`. Shared primitives (`Button`, `Card`, `Chip`, `Shell`) live in `components/ui.tsx`. Every user-visible string lives in `src/web/strings.ts`. No derived state in effects. Every query has loading, empty and error states. Select by `data-testid` in tests.
@@ -76,7 +77,7 @@ Dependency direction: `cli` and `server` depend on everything below them. `analy
 - Stockfish is an external dependency, not an npm package. Default binary is `stockfish` on PATH, override with `--engine` or `CHESS_REVIEW_ENGINE`. A missing binary is the `not-found` engine error and the CLI prints install hints.
 - The server (local mode) and the browser (hosted mode) analyze in the background through `analysisQueue.ts`: one game at a time, in memory, lost on restart. Tests await `app.analysisIdle()` before reading the result.
 - Stockfish uses many cores. When you run real analysis, run it in the background or with a small `--last`, and make sure no `stockfish` process is left running afterwards.
-- chess.com allows serial requests only. Never parallelize calls in `src/chesscom` or `sync`. Always send the configured User-Agent. The server runs every player's sync through one queue in `syncScheduler.ts` for the same reason.
+- chess.com and Lichess allow serial requests only. Never parallelize calls in `src/chesscom`, `src/lichess` or `sync`. Always send the configured User-Agent. The server runs every player's sync through one queue in `syncScheduler.ts` for the same reason.
 - A synced month counts as complete only 2 days after it ended (`syncPlayer.ts`). Don't "optimize" this away: games arrive late.
 - Scores from Stockfish are side-to-move relative. `analyzeGame` converts them to white's point of view. Win percent and classification use the mover's perspective.
 - Never edit a merged migration in `drizzle/` or `drizzle-pg/`. Change `src/db/schema.ts` and run `pnpm db:generate`, or `src/db/pg/schema.ts` and `pnpm db:generate:pg`. Keep both schemas in step.

@@ -83,6 +83,32 @@ describe("home page", () => {
     expect(await screen.findByRole("heading", { name: "someone" })).toBeVisible();
   });
 
+  it("opens a Lichess player when Lichess is picked", async () => {
+    server.use(recents([]));
+    playerPage();
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(screen.getByTestId("site-lichess"));
+    await user.type(screen.getByTestId("player-search"), "Someone{Enter}");
+
+    expect(await screen.findByTestId("empty")).toHaveTextContent("Lichess");
+  });
+
+  it("opens a Lichess profile link whichever site is picked", async () => {
+    server.use(recents([]));
+    playerPage();
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.type(
+      screen.getByTestId("player-search"),
+      "https://lichess.org/@/Someone{Enter}",
+    );
+
+    expect(await screen.findByTestId("empty")).toHaveTextContent("Lichess");
+  });
+
   it("rejects an invalid username", async () => {
     server.use(recents([]));
     const user = userEvent.setup();
