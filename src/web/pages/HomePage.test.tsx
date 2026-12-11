@@ -44,6 +44,18 @@ describe("home page", () => {
     expect(await screen.findByRole("heading", { name: "Rival" })).toBeVisible();
   });
 
+  it("keeps password managers away from the player search box", async () => {
+    server.use(recents([]));
+    renderApp();
+
+    const box = await screen.findByTestId("player-search");
+
+    expect(box).toHaveAttribute("type", "search");
+    expect(box).toHaveAttribute("autocomplete", "off");
+    expect(box).toHaveAttribute("autocapitalize", "none");
+    expect(box).toHaveAttribute("autocorrect", "off");
+  });
+
   it("filters recent players while typing", async () => {
     server.use(recents(["Player", "Rival"]));
     const user = userEvent.setup();
