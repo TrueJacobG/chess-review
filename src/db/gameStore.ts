@@ -1,6 +1,6 @@
 import { and, asc, eq, or, type SQL, sql } from "drizzle-orm";
 import type { Game } from "../chesscom/game.ts";
-import { DEFAULT_SITE, isSite, type Player, type Site } from "../shared/player.ts";
+import { type Player, type Site, siteSchema } from "../shared/player.ts";
 import type { Db } from "./open.ts";
 import { devicePlayers, games, syncedMonths } from "./schema.ts";
 
@@ -42,11 +42,9 @@ export const toRow = (game: Game): GameRow => ({
   finalFen: game.finalFen,
 });
 
-const siteOf = (value: string): Site => (isSite(value) ? value : DEFAULT_SITE);
-
 export const fromRow = (row: GameRow): Game => ({
   uuid: row.uuid,
-  site: siteOf(row.site),
+  site: siteSchema.parse(row.site),
   url: row.url,
   playedAt: row.playedAt,
   timeControl: row.timeControl,
@@ -85,7 +83,7 @@ export type PlayerRow = {
 };
 
 export const toRecent = (row: PlayerRow): RecentPlayer => ({
-  site: siteOf(row.site),
+  site: siteSchema.parse(row.site),
   username: row.display ?? row.player,
   games: row.games,
   lastActiveAt: latest(row),

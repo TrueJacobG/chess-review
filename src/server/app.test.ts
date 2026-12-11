@@ -281,6 +281,18 @@ describe("players api", () => {
     await app.close();
   });
 
+  it("does not show a chess.com game through the same name on Lichess", async () => {
+    const { app } = await build();
+
+    const response = await app.inject({
+      method: "GET",
+      url: `/api/players/lichess/player/games/${game().uuid}`,
+    });
+
+    expect(response.statusCode).toBe(404);
+    await app.close();
+  });
+
   it("does not show a game through a player who did not play it", async () => {
     const { app } = await build();
 

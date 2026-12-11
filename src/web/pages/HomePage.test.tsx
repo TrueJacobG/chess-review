@@ -40,7 +40,7 @@ describe("home page", () => {
     const user = userEvent.setup();
     renderApp();
 
-    await user.click(await screen.findByTestId("recent-Rival"));
+    await user.click(await screen.findByTestId("recent-chesscom-Rival"));
 
     expect(await screen.findByRole("heading", { name: "Rival" })).toBeVisible();
   });
@@ -61,12 +61,12 @@ describe("home page", () => {
     server.use(recents(["Player", "Rival"]));
     const user = userEvent.setup();
     renderApp();
-    await screen.findByTestId("recent-Player");
+    await screen.findByTestId("recent-chesscom-Player");
 
     await user.type(screen.getByTestId("player-search"), "riv");
 
-    expect(screen.queryByTestId("recent-Player")).not.toBeInTheDocument();
-    expect(screen.getByTestId("recent-Rival")).toBeInTheDocument();
+    expect(screen.queryByTestId("recent-chesscom-Player")).not.toBeInTheDocument();
+    expect(screen.getByTestId("recent-chesscom-Rival")).toBeInTheDocument();
   });
 
   it("opens any username from a profile link", async () => {

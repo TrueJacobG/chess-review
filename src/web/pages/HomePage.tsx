@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import type { RecentPlayers } from "../../shared/api.ts";
-import { DEFAULT_SITE, parsePlayer } from "../../shared/player.ts";
+import { DEFAULT_SITE, parsePlayer, playerKey } from "../../shared/player.ts";
 import { Button, Shell } from "../components/ui.tsx";
 import { paths } from "../paths.ts";
 import { useRecentPlayers } from "../queries.ts";
@@ -38,14 +38,15 @@ const RecentList = ({ players, filter }: { players: Player[]; filter: string }) 
       data-testid="recent-players"
     >
       {shown.map((player) => (
-        <li key={player.username}>
+        <li key={playerKey(player)}>
           <Link
             to={paths.player(player)}
-            data-testid={`recent-${player.username}`}
+            data-testid={`recent-${player.site}-${player.username}`}
             className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-subtle"
           >
             <Initial name={player.username} />
             <span className="flex-1 font-medium">{player.username}</span>
+            <span className="text-sm text-muted">{t.siteName[player.site]}</span>
             <span className="text-sm tabular-nums text-muted">
               {t.gameCount(player.games)}
             </span>

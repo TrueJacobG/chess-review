@@ -66,11 +66,11 @@ const httpGames = (
 ): Promise<GamesPage> =>
   request(`${playerPath(player)}/games?${queryString(query)}`, gamesPageSchema);
 
-const httpGame = (player: Player, uuid: string): Promise<GameDetail> =>
-  request(`${playerPath(player)}/games/${encodeURIComponent(uuid)}`, gameDetailSchema);
-
 const gamePath = (player: Player, uuid: string) =>
   `${playerPath(player)}/games/${encodeURIComponent(uuid)}`;
+
+const httpGame = (player: Player, uuid: string): Promise<GameDetail> =>
+  request(gamePath(player, uuid), gameDetailSchema);
 
 let hostedApi: HostedApi | null = null;
 const hosted = () => {

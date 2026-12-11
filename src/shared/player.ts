@@ -19,7 +19,7 @@ const LINKS: { site: Site; pattern: RegExp }[] = [
 export const isSite = (value: string): value is Site =>
   siteSchema.safeParse(value).success;
 
-export const linkedPlayer = (raw: string): { site: Site; username: string } | null => {
+const linkedPlayer = (raw: string): Player | null => {
   const text = raw.trim();
   for (const { site, pattern } of LINKS) {
     const username = pattern.exec(text)?.[1];
