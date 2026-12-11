@@ -80,7 +80,6 @@ export const HomePage = () => {
         </h1>
         <p className="mt-2 text-muted">{t.homeIntro}</p>
         <form
-          role="search"
           className="mt-8 flex items-center gap-2 rounded-xl border border-line bg-surface p-1.5 shadow-sm focus-within:border-accent"
           onSubmit={submit}
         >
