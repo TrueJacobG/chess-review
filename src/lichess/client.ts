@@ -13,7 +13,12 @@ type ClientOptions = {
 
 const API = "https://lichess.org/api";
 const profile = z.object({ createdAt: z.number() });
-const EXPORT_FLAGS = { pgnInJson: "true", clocks: "true", accuracy: "true", opening: "true" };
+const EXPORT_FLAGS = {
+  pgnInJson: "true",
+  clocks: "true",
+  accuracy: "true",
+  opening: "true",
+};
 
 const monthKey = (year: number, monthIndex: number) =>
   `${year}-${String(monthIndex + 1).padStart(2, "0")}`;
@@ -39,7 +44,10 @@ export const createLichessClient = ({
   now,
   timeoutMs = 120_000,
 }: ClientOptions): GameSource => {
-  const get = async (url: string, accept: string): Promise<Result<string, ClientError>> => {
+  const get = async (
+    url: string,
+    accept: string,
+  ): Promise<Result<string, ClientError>> => {
     let response: Response;
     try {
       response = await fetch(url, {

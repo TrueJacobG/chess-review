@@ -1,7 +1,13 @@
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import type { RecentPlayers } from "../../shared/api.ts";
-import { DEFAULT_SITE, parsePlayer, playerKey } from "../../shared/player.ts";
+import {
+  DEFAULT_SITE,
+  parsePlayer,
+  playerKey,
+  type Site,
+  siteSchema,
+} from "../../shared/player.ts";
 import { Button, Shell } from "../components/ui.tsx";
 import { paths } from "../paths.ts";
 import { useRecentPlayers } from "../queries.ts";
@@ -60,7 +66,25 @@ const RecentList = ({ players, filter }: { players: Player[]; filter: string }) 
   );
 };
 
+const SitePicker = ({ site, onPick }: { site: Site; onPick: (site: Site) => void }) => (
+  <div className="mt-6 flex items-center gap-2 text-sm text-muted">
+    {t.siteLabel}
+    {siteSchema.options.map((option) => (
+      <Button
+        key={option}
+        data-testid={`site-${option}`}
+        aria-pressed={site === option}
+        variant={site === option ? "primary" : "default"}
+        onClick={() => onPick(option)}
+      >
+        {t.siteName[option]}
+      </Button>
+    ))}
+  </div>
+);
+
 export const HomePage = () => {
+  const [site, setSite] = useState<Site>(DEFAULT_SITE);
   const [value, setValue] = useState("");
   const [invalid, setInvalid] = useState(false);
   const navigate = useNavigate();
@@ -68,7 +92,7 @@ export const HomePage = () => {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const player = parsePlayer(value, DEFAULT_SITE);
+    const player = parsePlayer(value, site);
     setInvalid(player === null);
     if (player) navigate(paths.player(player));
   };
@@ -80,12 +104,13 @@ export const HomePage = () => {
           {t.homeTitle}
         </h1>
         <p className="mt-2 text-muted">{t.homeIntro}</p>
+        <SitePicker site={site} onPick={setSite} />
         <form
-          className="mt-8 flex items-center gap-2 rounded-xl border border-line bg-surface p-1.5 shadow-sm focus-within:border-accent"
+          className="mt-3 flex items-center gap-2 rounded-xl border border-line bg-surface p-1.5 shadow-sm focus-within:border-accent"
           onSubmit={submit}
         >
           <input
-            aria-label={t.searchLabel}
+            aria-label={t.searchLabel(t.siteName[site])}
             placeholder={t.searchPlaceholder}
             data-testid="player-search"
             value={value}
@@ -109,7 +134,7 @@ export const HomePage = () => {
             className="mt-2 text-sm text-loss"
             data-testid="invalid-username"
           >
-            {t.invalidUsername}
+            {t.invalidUsername(t.siteName[site])}
           </p>
         )}
         <Link

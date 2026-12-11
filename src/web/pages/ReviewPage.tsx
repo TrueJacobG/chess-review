@@ -99,9 +99,9 @@ const ReviewPageFor = ({ player, uuid }: { player: Player; uuid: string }) => {
                   target="_blank"
                   rel="noreferrer"
                   className="hover:text-fg"
-                  data-testid="chesscom-link"
+                  data-testid="site-link"
                 >
-                  {t.onChessCom}
+                  {t.openOn(t.siteName[player.site])}
                 </a>
               </div>
             </div>

@@ -35,7 +35,10 @@ describe("Lichess client", () => {
 
     const months = await client.listMonths("Player");
 
-    expect(months).toEqual({ ok: true, value: ["2023-12", "2024-01", "2024-02", "2024-03"] });
+    expect(months).toEqual({
+      ok: true,
+      value: ["2023-12", "2024-01", "2024-02", "2024-03"],
+    });
     expect(requests[0]?.url).toBe("https://lichess.org/api/user/player");
     expect(requests[0]?.headers.get("user-agent")).toBe(userAgent);
   });

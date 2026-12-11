@@ -2,8 +2,8 @@ export const t = {
   appName: "chess-review",
   engineDownload: (percent: number) =>
     `Downloading Stockfish to your browser: ${Math.round(percent * 100)}%`,
-  homeTitle: "Review chess.com games",
-  homeIntro: "Type a chess.com username or paste a profile link.",
+  homeTitle: "Review chess.com and Lichess games",
+  homeIntro: "Pick the site, then type a username or paste a profile link.",
   homeFeatures: [
     {
       title: "Every mistake, explained",
@@ -20,14 +20,15 @@ export const t = {
   ],
   sourceLink: "Source on GitHub",
   footerHosted:
-    "Stockfish runs in your browser. Games come from the chess.com public API.",
+    "Stockfish runs in your browser. Games come from the chess.com and Lichess public APIs.",
   footerLocal:
-    "Stockfish runs on your machine. Games come from the chess.com public API.",
+    "Stockfish runs on your machine. Games come from the chess.com and Lichess public APIs.",
   siteName: { chesscom: "chess.com", lichess: "Lichess" },
-  searchLabel: "chess.com player",
+  siteLabel: "Site",
+  searchLabel: (site: string) => `${site} player`,
   searchPlaceholder: "player name or profile link",
   open: "Open",
-  invalidUsername: "That is not a valid chess.com username.",
+  invalidUsername: (site: string) => `That is not a valid ${site} username.`,
   pasteLink: "Or paste a game in PGN",
   pasteTitle: "Review a PGN",
   pasteIntro: "Paste a game in PGN. Stockfish analyzes it here and nothing is saved.",
@@ -48,13 +49,13 @@ export const t = {
     shown === total ? `${total} games` : `${shown} of ${total} games`,
   opponentPlaceholder: "Search opponent",
   refresh: "Refresh",
-  syncing: "Checking chess.com for new games...",
-  syncDone: (stored: number) =>
-    stored === 0 ? "Up to date." : `Saved ${stored} games from chess.com.`,
+  syncing: (site: string) => `Checking ${site} for new games...`,
+  syncDone: (stored: number, site: string) =>
+    stored === 0 ? "Up to date." : `Saved ${stored} games from ${site}.`,
   loading: "Loading...",
   loadMore: "Load more",
   loadFailed: "Could not load the games. Is the server still running?",
-  emptyGames: "No games yet. They appear here once chess.com answers.",
+  emptyGames: (site: string) => `No games yet. They appear here once ${site} answers.`,
   emptyFiltered: "No games match these filters.",
   filterTimeClass: "Time control",
   filterResult: "Result",
@@ -75,7 +76,7 @@ export const t = {
   white: "White",
   black: "Black",
   versus: (opponent: string) => `vs ${opponent}`,
-  onChessCom: "Open on chess.com",
+  openOn: (site: string) => `Open on ${site}`,
   results: { win: "Win", loss: "Loss", draw: "Draw" },
   win: "Win",
   loss: "Loss",
@@ -173,13 +174,13 @@ export const t = {
     "urn:chess-review:engine-crashed": "Stockfish stopped unexpectedly. Try again.",
     "urn:chess-review:invalid-fen": "That position could not be read.",
     "urn:chess-review:invalid-pgn": "The moves of this game could not be read.",
-    "urn:chess-review:sync-not-found": "chess.com does not know this username.",
+    "urn:chess-review:sync-not-found": "The site does not know this username.",
     "urn:chess-review:sync-rate-limited":
-      "chess.com is rate limiting requests. Wait a minute and sync again.",
-    "urn:chess-review:sync-network": "Could not reach chess.com. Check your connection.",
+      "The site is rate limiting requests. Wait a minute and sync again.",
+    "urn:chess-review:sync-network": "Could not reach the site. Check your connection.",
     "urn:chess-review:sync-http-error":
-      "chess.com answered with an error. Try again later.",
-    "urn:chess-review:invalid-username": "That is not a valid chess.com username.",
+      "The site answered with an error. Try again later.",
+    "urn:chess-review:invalid-username": "That is not a valid username.",
     "urn:chess-review:invalid-review": "The analysis did not match this game. Try again.",
     "urn:chess-review:forbidden": "Open this site through its public address.",
     "urn:chess-review:rate-limited":

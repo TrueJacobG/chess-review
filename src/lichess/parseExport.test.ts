@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { parseExport } from "./parseExport.ts";
 
-const PGN = '[Event "Rated blitz game"]\n[Opening "Sicilian Defense: Najdorf"]\n\n1. e4 c5 1-0';
+const PGN =
+  '[Event "Rated blitz game"]\n[Opening "Sicilian Defense: Najdorf"]\n\n1. e4 c5 1-0';
 
 const exported = (overrides: Record<string, unknown> = {}) => ({
   id: "AbCd1234",
@@ -22,7 +23,8 @@ const exported = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-const ndjson = (...games: object[]) => `${games.map((g) => JSON.stringify(g)).join("\n")}\n`;
+const ndjson = (...games: object[]) =>
+  `${games.map((g) => JSON.stringify(g)).join("\n")}\n`;
 
 const parsed = (...games: object[]) => {
   const result = parseExport(ndjson(...games));
@@ -79,8 +81,9 @@ describe("parseExport", () => {
   });
 
   it("writes correspondence time controls in days per move", () => {
-    const [game] = parsed(exported({ speed: "correspondence", clock: undefined, daysPerTurn: 3 }))
-      .games;
+    const [game] = parsed(
+      exported({ speed: "correspondence", clock: undefined, daysPerTurn: 3 }),
+    ).games;
 
     expect(game?.timeControl).toBe("1/259200");
   });
@@ -95,7 +98,11 @@ describe("parseExport", () => {
       }),
     ).games;
 
-    expect(game?.black).toEqual({ username: "Stockfish level 4", rating: 0, result: "resign" });
+    expect(game?.black).toEqual({
+      username: "Stockfish level 4",
+      rating: 0,
+      result: "resign",
+    });
     expect(game?.accuracies).toBeNull();
   });
 

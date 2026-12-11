@@ -1,12 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { createChessComClient } from "../chesscom/client.ts";
 import { openStores } from "../db/openStores.ts";
 import { createEngine } from "../engine/engine.ts";
 import { createEngineProvider } from "../engine/engineProvider.ts";
 import { spawnTransport } from "../engine/spawnTransport.ts";
-import { err } from "../result.ts";
 import { createApp, defaultStaticDir } from "../server/app.ts";
+import { createSources } from "../sync/sources.ts";
 import { syncPlayer } from "../sync/syncPlayer.ts";
 import { parseServeCli } from "./shared.ts";
 
@@ -16,6 +15,7 @@ export const runServe = async (args: string[]): Promise<number> => {
   const { config } = cli.value;
   const {
     username,
+    site,
     userAgent,
     port,
     host,
@@ -26,8 +26,8 @@ export const runServe = async (args: string[]): Promise<number> => {
 
   const stores = await openStores(config);
   const { games } = stores;
-  const client = createChessComClient({ fetch, userAgent });
   const now = () => new Date();
+  const sources = createSources({ fetch, userAgent, now });
   const engine = createEngineProvider(() =>
     createEngine(spawnTransport(engineConfig.path), {
       threads: engineConfig.threads,
@@ -43,10 +43,8 @@ export const runServe = async (args: string[]): Promise<number> => {
     engine,
     depth: engineConfig.depth,
     now,
-    sync: async (player) =>
-      player.site === "chesscom"
-        ? syncPlayer({ client, store: games, now }, player.username)
-        : err("not-found"),
+    sync: (player) =>
+      syncPlayer({ source: sources[player.site], store: games, now }, player),
     staticDir: defaultStaticDir(fileURLToPath(new URL("../..", import.meta.url))),
     ...(mode === "hosted" ? { hosted: { newDeviceId: randomUUID, proxySecret } } : {}),
   });
@@ -62,7 +60,7 @@ export const runServe = async (args: string[]): Promise<number> => {
   await app.listen({ host, port });
   const url = `http://${host}:${port}`;
   console.log(
-    `chess-review is running at ${username ? `${url}/p/chesscom/${username}` : url}`,
+    `chess-review is running at ${username ? `${url}/p/${site}/${username}` : url}`,
   );
   console.log("Press Ctrl+C to stop.");
   return 0;

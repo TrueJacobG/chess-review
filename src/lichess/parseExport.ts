@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { Archive } from "../chesscom/parseArchive.ts";
 import type { Game, Side } from "../chesscom/game.ts";
+import type { Archive } from "../chesscom/parseArchive.ts";
 import { err, ok, type Result } from "../result.ts";
 
 const player = z.object({
@@ -46,7 +46,8 @@ const nameOf = ({ user, aiLevel }: Player) => {
 
 const resultOf = (game: Exported, color: "white" | "black") => {
   if (game.winner === color) return "win";
-  if (game.winner === undefined) return game.status === "stalemate" ? "stalemate" : "agreed";
+  if (game.winner === undefined)
+    return game.status === "stalemate" ? "stalemate" : "agreed";
   return game.status;
 };
 
@@ -102,4 +103,3 @@ export const parseExport = (body: string): Result<Archive, "invalid-response"> =
   const games = valid.filter(isReviewable).map(toGame);
   return ok({ games, skipped: valid.length - games.length });
 };
-

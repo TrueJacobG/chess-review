@@ -15,6 +15,7 @@ export type CliValues = {
   uuid?: string | undefined;
   all?: boolean | undefined;
   force?: boolean | undefined;
+  site?: string | undefined;
 };
 
 export type ServeCli = { config: Config; values: CliValues };
@@ -36,12 +37,14 @@ export const parseServeCli = (args: string[]): Result<ServeCli, number> => {
       uuid: { type: "string" },
       all: { type: "boolean" },
       force: { type: "boolean" },
+      site: { type: "string" },
     },
   });
   const config = loadConfig({
     env: process.env,
     flags: {
       username: positionals[0],
+      site: values.site,
       db: values.db,
       contact: values.contact,
       engine: values.engine,
@@ -59,9 +62,8 @@ export const parseServeCli = (args: string[]): Result<ServeCli, number> => {
 export const parseCli = (args: string[]): Result<Cli, number> => {
   const cli = parseServeCli(args);
   if (!cli.ok) return cli;
-  const { username } = cli.value.config;
-  if (username !== null)
-    return ok({ ...cli.value, player: { site: "chesscom", username } });
+  const { username, site } = cli.value.config;
+  if (username !== null) return ok({ ...cli.value, player: { site, username } });
   console.error(
     "error: username is required: pass it on the command line or set CHESS_REVIEW_USERNAME",
   );
