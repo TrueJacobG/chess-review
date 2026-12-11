@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { GameReview } from "../analysis/types.ts";
 import type { Player } from "../shared/player.ts";
 import { game } from "../testing/fixtures.ts";
+import type { StoredEvent } from "./eventStore.ts";
 import type { GameStore } from "./gameStore.ts";
 import type { Stores } from "./openStores.ts";
 import type { ReviewStore } from "./reviewStore.ts";
@@ -349,6 +350,27 @@ export const describeStores = (open: () => Promise<Stores>) => {
       expect([...(await reviews.reviewedGames(otherDevice)).values()]).toEqual([
         { depth: 12, analyzedAt, accuracy: other.accuracy },
       ]);
+    });
+    describe("event store", () => {
+      it("keeps usage events in the order they arrived", async () => {
+        const first = {
+          deviceId: "device-a",
+          name: "page_view",
+          page: "home",
+          at: "2026-12-11T10:00:00.000Z",
+        } satisfies StoredEvent;
+        const second = {
+          ...first,
+          name: "sync",
+          page: "player",
+          at: "2026-12-11T10:01:00.000Z",
+        } satisfies StoredEvent;
+
+        await stores.events.record(first);
+        await stores.events.record(second);
+
+        expect(await stores.events.list()).toEqual([first, second]);
+      });
     });
   });
 };

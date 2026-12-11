@@ -48,7 +48,7 @@ export const runServe = async (args: string[]): Promise<number> => {
         ? syncPlayer({ client, store: games, now }, player.username)
         : err("not-found"),
     staticDir: defaultStaticDir(fileURLToPath(new URL("../..", import.meta.url))),
-    ...(mode === "hosted" ? { hosted: { newDeviceId: randomUUID, proxySecret } } : {}),
+    ...(mode === "hosted" ? { hosted: { newDeviceId: randomUUID, proxySecret, events: stores.events } } : {}),
   });
 
   const stop = async () => {

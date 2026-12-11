@@ -102,3 +102,15 @@ export const moveReviews = pgTable(
     ),
   ],
 );
+
+export const events = pgTable(
+  "events",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    deviceId: text("device_id").notNull(),
+    name: text("name").notNull(),
+    page: text("page").notNull(),
+    at: text("at").notNull(),
+  },
+  (table) => [index("events_at_idx").on(table.at)],
+);

@@ -1,9 +1,14 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { EventStore } from "../db/eventStore.ts";
 import { sendProblem } from "./problem.ts";
 import { createRateLimiter, type RateLimiter } from "./rateLimiter.ts";
 
-export type HostedDeps = { newDeviceId: () => string; proxySecret: string | null };
+export type HostedDeps = {
+  newDeviceId: () => string;
+  proxySecret: string | null;
+  events: EventStore;
+};
 
 type Bucket = "sync" | "upload" | "read";
 
