@@ -103,25 +103,33 @@ describe("usage events", () => {
     ]);
   });
 
-  it("rejects an event it does not know", async () => {
+  it.each([
+    ["an unknown name", { name: "clicked", page: "home" }],
+    ["an extra field", { name: "page_view", page: "player", username: "someone" }],
+  ])("rejects an event with %s", async (_case, payload) => {
     const { app, events } = await open();
 
-    const response = await app.inject({
-      method: "POST",
-      url: "/api/events",
-      payload: { name: "page_view", page: "player", username: "someone" },
-    });
-    const unknown = await app.inject({
-      method: "POST",
-      url: "/api/events",
-      payload: { name: "clicked", page: "home" },
-    });
+    const response = await app.inject({ method: "POST", url: "/api/events", payload });
 
-    expect(response.statusCode).toBe(204);
-    expect(unknown.statusCode).toBe(400);
-    expect(await events.list()).toEqual([
-      expect.not.objectContaining({ username: "someone" }),
-    ]);
+    expect(response.statusCode).toBe(400);
+    expect(await events.list()).toEqual([]);
+  });
+
+  it("counts events apart from the read limit", async () => {
+    const { app } = await open();
+    const post = () =>
+      app.inject({
+        method: "POST",
+        url: "/api/events",
+        headers: cookieOf(DEVICE_A),
+        payload: { name: "page_view", page: "home" },
+      });
+    for (let sent = 0; sent < 600; sent += 1) await post();
+
+    const read = await app.inject({ url: "/api/players", headers: cookieOf(DEVICE_A) });
+
+    expect((await post()).statusCode).toBe(429);
+    expect(read.statusCode).toBe(200);
   });
 
   it("collects nothing in local mode", async () => {

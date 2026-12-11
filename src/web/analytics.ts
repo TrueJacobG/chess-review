@@ -14,13 +14,27 @@ export const readConsent = (): Consent | null => {
   }
 };
 
-export const saveConsent = (consent: Consent) => {
+const listeners = new Set<() => void>();
+
+export const subscribeConsent = (listener: () => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+
+const store = (write: (storage: Storage) => void) => {
   try {
-    window.localStorage.setItem(KEY, consent);
+    write(window.localStorage);
   } catch {
     return;
+  } finally {
+    for (const listener of listeners) listener();
   }
 };
+
+export const saveConsent = (consent: Consent) =>
+  store((storage) => storage.setItem(KEY, consent));
+
+export const resetConsent = () => store((storage) => storage.removeItem(KEY));
 
 export const pageOf = (pathname: string): UsageEvent["page"] => {
   if (pathname === "/paste") return "paste";

@@ -22,9 +22,10 @@ export const t = {
   ],
   sourceLink: "Source on GitHub",
   consentText:
-    "May we count which pages and buttons you use? Only an anonymous device id, never your games or username. It helps us decide what to improve.",
+    "May we count which pages and buttons you use? Each event is stored with this browser's random id, the same one that keeps your recent players, and never with a game or username. It helps us decide what to improve.",
   consentAccept: "Allow",
   consentDecline: "No thanks",
+  consentChange: "Usage counting",
   footerHosted:
     "Stockfish runs in your browser. Games come from the chess.com and Lichess public APIs.",
   footerLocal:
@@ -188,6 +189,7 @@ export const t = {
       "The site answered with an error. Try again later.",
     "urn:chess-review:invalid-username": "That is not a valid username.",
     "urn:chess-review:invalid-review": "The analysis did not match this game. Try again.",
+    "urn:chess-review:invalid-event": "That usage event is not known.",
     "urn:chess-review:forbidden": "Open this site through its public address.",
     "urn:chess-review:rate-limited":
       "Too many requests from your network. Try again in an hour.",

@@ -2,6 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { afterEach, describe, expect, it } from "vitest";
+import { pageOf } from "../analytics.ts";
 import { setMode } from "../mode.ts";
 import { renderApp } from "../testing/render.tsx";
 import { server } from "../testing/server.ts";
@@ -31,6 +32,7 @@ describe("usage analytics", () => {
     renderApp();
 
     expect(await screen.findByTestId("consent-banner")).toBeVisible();
+    expect(await screen.findByText("Players you open show up here.")).toBeVisible();
     expect(sent).toEqual([]);
   });
 
@@ -54,9 +56,9 @@ describe("usage analytics", () => {
     await user.click(await screen.findByTestId("consent-decline"));
     first.unmount();
 
-    renderApp("/paste");
+    renderApp();
 
-    expect(await screen.findByTestId("pgn-input")).toBeVisible();
+    expect(await screen.findByText("Players you open show up here.")).toBeVisible();
     expect(screen.queryByTestId("consent-banner")).not.toBeInTheDocument();
     expect(sent).toEqual([]);
   });
@@ -67,8 +69,50 @@ describe("usage analytics", () => {
 
     renderApp();
 
-    expect(await screen.findByTestId("player-search")).toBeVisible();
+    expect(await screen.findByText("Players you open show up here.")).toBeVisible();
     expect(screen.queryByTestId("consent-banner")).not.toBeInTheDocument();
     expect(sent).toEqual([]);
+  });
+
+  it("lets a visitor take the answer back from the footer", async () => {
+    const sent = collect();
+    setMode("hosted");
+    window.localStorage.setItem("chess_review_analytics", "granted");
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(await screen.findByTestId("footer-consent"));
+    await user.click(await screen.findByTestId("consent-decline"));
+    sent.splice(0);
+    await user.click(screen.getByTestId("paste-link"));
+
+    expect(await screen.findByTestId("pgn-input")).toBeVisible();
+    expect(sent).toEqual([]);
+  });
+
+  it("does not count a paste that is not a game", async () => {
+    const sent = collect();
+    setMode("hosted");
+    window.localStorage.setItem("chess_review_analytics", "granted");
+    const user = userEvent.setup();
+    renderApp("/paste");
+
+    await user.type(await screen.findByTestId("pgn-input"), "not a game");
+    await user.click(screen.getByTestId("pgn-analyze"));
+
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(sent).toEqual([{ name: "page_view", page: "paste" }]);
+  });
+});
+
+describe("pageOf", () => {
+  it.each([
+    ["/", "home"],
+    ["/paste", "paste"],
+    ["/p/chesscom/someone", "player"],
+    ["/p/lichess/someone/stats", "stats"],
+    ["/p/chesscom/someone/games/abc", "review"],
+  ])("files %s under %s", (pathname, page) => {
+    expect(pageOf(pathname)).toBe(page);
   });
 });

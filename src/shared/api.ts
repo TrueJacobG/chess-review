@@ -148,7 +148,7 @@ export const reviewUploadSchema = z.object({
 
 export const appConfigSchema = z.object({ mode: z.enum(["local", "hosted"]) });
 
-export const usageEventSchema = z.object({
+export const usageEventSchema = z.strictObject({
   name: z.enum([
     "page_view",
     "sync",

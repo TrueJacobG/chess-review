@@ -1,5 +1,5 @@
 {
-  "id": "25f2ef5d-562c-4262-b261-349875fbb7e3",
+  "id": "1150c247-f376-4f8d-af7a-3e7c3e01f698",
   "prevId": "f5414f94-3ee7-4a7c-9140-cbb67aab827c",
   "version": "7",
   "dialect": "postgresql",
@@ -57,7 +57,7 @@
       "columns": {
         "id": {
           "name": "id",
-          "type": "integer",
+          "type": "bigint",
           "primaryKey": true,
           "notNull": true,
           "identity": {
@@ -67,7 +67,7 @@
             "increment": "1",
             "startWith": "1",
             "minValue": "1",
-            "maxValue": "2147483647",
+            "maxValue": "9223372036854775807",
             "cache": "1",
             "cycle": false
           }

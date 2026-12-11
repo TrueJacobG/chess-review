@@ -115,6 +115,7 @@ const useReview = () => {
       setState({ kind: "failed", message: PASTE_ERRORS[game.error] });
       return;
     }
+    track("paste_review", "paste");
     controller.current?.abort();
     const current = new AbortController();
     controller.current = current;
@@ -145,7 +146,6 @@ export const PastePage = () => {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    track("paste_review", "paste");
     void run(text);
   };
 

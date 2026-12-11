@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
   doublePrecision,
@@ -106,7 +107,7 @@ export const moveReviews = pgTable(
 export const events = pgTable(
   "events",
   {
-    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
     deviceId: text("device_id").notNull(),
     name: text("name").notNull(),
     page: text("page").notNull(),

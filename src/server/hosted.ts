@@ -10,13 +10,13 @@ export type HostedDeps = {
   events: EventStore;
 };
 
-type Bucket = "sync" | "upload" | "read";
+type Bucket = "sync" | "upload" | "events" | "read";
 
 const COOKIE = "chess_review_device";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const YEAR_SECONDS = 365 * 24 * 60 * 60;
 const HOUR_MS = 60 * 60 * 1000;
-const LIMITS: Record<Bucket, number> = { sync: 30, upload: 300, read: 600 };
+const LIMITS: Record<Bucket, number> = { sync: 30, upload: 300, events: 600, read: 600 };
 
 export const deviceFromCookie = (header: string | undefined): string | null => {
   const value = header
@@ -32,6 +32,7 @@ const deviceCookie = (deviceId: string) =>
 
 const bucketOf = (request: FastifyRequest): Bucket => {
   if (request.method !== "POST") return "read";
+  if (request.url === "/api/events") return "events";
   if (request.url.endsWith("/sync") || request.url.includes("/sync?")) return "sync";
   return request.url.endsWith("/review") ? "upload" : "read";
 };
@@ -64,6 +65,7 @@ export const registerHosted = (
   const limiters: Record<Bucket, RateLimiter> = {
     sync: createRateLimiter({ limit: LIMITS.sync, windowMs: HOUR_MS, now }),
     upload: createRateLimiter({ limit: LIMITS.upload, windowMs: HOUR_MS, now }),
+    events: createRateLimiter({ limit: LIMITS.events, windowMs: HOUR_MS, now }),
     read: createRateLimiter({ limit: LIMITS.read, windowMs: HOUR_MS, now }),
   };
 

@@ -1,18 +1,23 @@
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
 import { useLocation } from "react-router";
-import { pageOf, readConsent, saveConsent, track } from "../analytics.ts";
+import {
+  pageOf,
+  readConsent,
+  saveConsent,
+  subscribeConsent,
+  track,
+} from "../analytics.ts";
 import { isHosted } from "../mode.ts";
 import { t } from "../strings.ts";
 import { Button } from "./ui.tsx";
 
 export const ConsentBanner = () => {
-  const [answered, setAnswered] = useState(() => readConsent() !== null);
+  const consent = useSyncExternalStore(subscribeConsent, readConsent);
   const { pathname } = useLocation();
-  if (!isHosted() || answered) return null;
+  if (!isHosted() || consent !== null) return null;
 
   const answer = (granted: boolean) => {
     saveConsent(granted ? "granted" : "denied");
-    setAnswered(true);
     if (granted) track("page_view", pageOf(pathname));
   };
 
