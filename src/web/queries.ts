@@ -7,6 +7,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import type { GameDetail, GamesPage } from "../shared/api.ts";
+import type { Player } from "../shared/player.ts";
 import {
   analyzeGame,
   analyzeLatest,
@@ -24,7 +25,7 @@ const STALE_MS = 30_000;
 const PROGRESS_POLL_MS = 1000;
 const LIST_POLL_MS = 3000;
 const SYNC_STALE_MS = 10 * 60 * 1000;
-const gamesKey = (username: string) => ["games", username];
+const gamesKey = (player: Player) => ["games", player];
 
 export const describeError = (error: unknown): string => {
   const known: Record<string, string> = t.errors;
@@ -34,10 +35,10 @@ export const describeError = (error: unknown): string => {
 export const useRecentPlayers = () =>
   useQuery({ queryKey: ["players"], queryFn: fetchRecentPlayers, staleTime: STALE_MS });
 
-export const useGames = (username: string, filter: GamesFilter) =>
+export const useGames = (player: Player, filter: GamesFilter) =>
   useInfiniteQuery({
-    queryKey: [...gamesKey(username), filter],
-    queryFn: ({ pageParam }) => fetchGames(username, filter, pageParam),
+    queryKey: [...gamesKey(player), filter],
+    queryFn: ({ pageParam }) => fetchGames(player, filter, pageParam),
     initialPageParam: 0,
     getNextPageParam: (page) => page.nextOffset ?? undefined,
     staleTime: STALE_MS,
@@ -51,41 +52,41 @@ const hasActiveRow = (page: GamesPage) =>
 export const isAnalyzing = (detail: GameDetail | undefined) =>
   detail?.analysis?.state === "queued" || detail?.analysis?.state === "running";
 
-export const useGame = (username: string, uuid: string) =>
+export const useGame = (player: Player, uuid: string) =>
   useQuery({
-    queryKey: ["game", username, uuid],
-    queryFn: () => fetchGame(username, uuid),
+    queryKey: ["game", player, uuid],
+    queryFn: () => fetchGame(player, uuid),
     staleTime: STALE_MS,
     refetchInterval: (query) =>
       isAnalyzing(query.state.data) ? PROGRESS_POLL_MS : false,
   });
 
-export const useAnalyze = (username: string, uuid: string) => {
+export const useAnalyze = (player: Player, uuid: string) => {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (deep: boolean) => analyzeGame(username, uuid, deep),
+    mutationFn: (deep: boolean) => analyzeGame(player, uuid, deep),
     onSuccess: (detail) => {
-      client.setQueryData(["game", username, uuid], detail);
-      return client.invalidateQueries({ queryKey: gamesKey(username) });
+      client.setQueryData(["game", player, uuid], detail);
+      return client.invalidateQueries({ queryKey: gamesKey(player) });
     },
   });
 };
 
-const useAfterSync = (username: string) => {
+const useAfterSync = (player: Player) => {
   const client = useQueryClient();
   return () =>
     Promise.all([
-      client.invalidateQueries({ queryKey: gamesKey(username) }),
+      client.invalidateQueries({ queryKey: gamesKey(player) }),
       client.invalidateQueries({ queryKey: ["players"] }),
     ]);
 };
 
-export const useAutoSync = (username: string) => {
-  const afterSync = useAfterSync(username);
+export const useAutoSync = (player: Player) => {
+  const afterSync = useAfterSync(player);
   return useQuery({
-    queryKey: ["sync", username],
+    queryKey: ["sync", player],
     queryFn: async () => {
-      const summary = await syncGames(username, false);
+      const summary = await syncGames(player, false);
       await afterSync();
       return summary;
     },
@@ -94,30 +95,30 @@ export const useAutoSync = (username: string) => {
   });
 };
 
-export const useRefresh = (username: string) => {
+export const useRefresh = (player: Player) => {
   const client = useQueryClient();
-  const afterSync = useAfterSync(username);
+  const afterSync = useAfterSync(player);
   return useMutation({
-    mutationFn: () => syncGames(username, true),
+    mutationFn: () => syncGames(player, true),
     onSuccess: (summary) => {
-      client.setQueryData(["sync", username], summary);
+      client.setQueryData(["sync", player], summary);
       return afterSync();
     },
   });
 };
 
-export const useAnalyzeLatest = (username: string) => {
+export const useAnalyzeLatest = (player: Player) => {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (last: number) => analyzeLatest(username, last),
-    onSuccess: () => client.invalidateQueries({ queryKey: gamesKey(username) }),
+    mutationFn: (last: number) => analyzeLatest(player, last),
+    onSuccess: () => client.invalidateQueries({ queryKey: gamesKey(player) }),
   });
 };
 
-export const useStats = (username: string) =>
+export const useStats = (player: Player) =>
   useQuery({
-    queryKey: ["stats", username],
-    queryFn: () => fetchStats(username),
+    queryKey: ["stats", player],
+    queryFn: () => fetchStats(player),
     staleTime: STALE_MS,
   });
 

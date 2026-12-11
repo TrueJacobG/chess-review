@@ -36,7 +36,35 @@ describe("SQLite migrations", () => {
       { device_id: "local", ply: 1 },
     ]);
     expect(db.prepare("select * from device_players").all()).toEqual([
-      { device_id: "local", player: "player", seen_at: "2024-02-03T00:00:00.000Z" },
+      {
+        device_id: "local",
+        site: "chesscom",
+        player: "player",
+        seen_at: "2024-02-03T00:00:00.000Z",
+      },
+    ]);
+  });
+
+  it("puts every game and player synced before sites existed on chess.com", () => {
+    const db = new Database(":memory:");
+    for (const name of migrations.slice(0, 3)) apply(db, name);
+    db.exec(`
+      insert into games values ('g1', 'u', '2024-01-01T00:00:00.000Z', '600', 'rapid', 1,
+        'Player', 1500, 'win', 'Opponent', 1500, 'lose', null, null, 'pgn', null);
+      insert into synced_months values ('player', '2024-01', '2024-02-03T00:00:00.000Z');
+      insert into device_players values ('local', 'player', '2024-02-03T00:00:00.000Z');
+    `);
+
+    for (const name of migrations.slice(3)) apply(db, name);
+
+    expect(db.prepare("select uuid, site from games").all()).toEqual([
+      { uuid: "g1", site: "chesscom" },
+    ]);
+    expect(db.prepare("select site, player, month from synced_months").all()).toEqual([
+      { site: "chesscom", player: "player", month: "2024-01" },
+    ]);
+    expect(db.prepare("select site, player from device_players").all()).toEqual([
+      { site: "chesscom", player: "player" },
     ]);
   });
 });

@@ -16,6 +16,7 @@ import {
   statsSchema,
   syncSummarySchema,
 } from "../shared/api.ts";
+import type { Player } from "../shared/player.ts";
 import { createBrowserEngine } from "./engine/browserEngine.ts";
 import { createHostedApi, type HostedApi } from "./hostedApi.ts";
 import { isHosted } from "./mode.ts";
@@ -45,7 +46,8 @@ const request = async <T>(
   return schema.parse(await response.json());
 };
 
-const player = (username: string) => `/api/players/${encodeURIComponent(username)}`;
+const playerPath = ({ site, username }: Player) =>
+  `/api/players/${site}/${encodeURIComponent(username)}`;
 
 const queryString = (values: Record<string, string | number | undefined>) => {
   const params = new URLSearchParams();
@@ -59,16 +61,16 @@ export const fetchRecentPlayers = (): Promise<RecentPlayers> =>
   request("/api/players", recentPlayersSchema);
 
 const httpGames = (
-  username: string,
+  player: Player,
   query: GamesFilter & { offset?: number; limit?: number },
 ): Promise<GamesPage> =>
-  request(`${player(username)}/games?${queryString(query)}`, gamesPageSchema);
+  request(`${playerPath(player)}/games?${queryString(query)}`, gamesPageSchema);
 
-const httpGame = (username: string, uuid: string): Promise<GameDetail> =>
-  request(`${player(username)}/games/${encodeURIComponent(uuid)}`, gameDetailSchema);
+const httpGame = (player: Player, uuid: string): Promise<GameDetail> =>
+  request(`${playerPath(player)}/games/${encodeURIComponent(uuid)}`, gameDetailSchema);
 
-const gamePath = (username: string, uuid: string) =>
-  `${player(username)}/games/${encodeURIComponent(uuid)}`;
+const gamePath = (player: Player, uuid: string) =>
+  `${playerPath(player)}/games/${encodeURIComponent(uuid)}`;
 
 let hostedApi: HostedApi | null = null;
 const hosted = () => {
@@ -76,54 +78,53 @@ const hosted = () => {
     engine: createBrowserEngine(),
     http: {
       fetchGame: httpGame,
-      fetchUnanalyzed: (username, limit) =>
-        httpGames(username, { analyzed: "no", limit }),
-      uploadReview: (username, uuid, upload) =>
-        request(`${gamePath(username, uuid)}/review`, gameDetailSchema, "POST", upload),
+      fetchUnanalyzed: (player, limit) => httpGames(player, { analyzed: "no", limit }),
+      uploadReview: (player, uuid, upload) =>
+        request(`${gamePath(player, uuid)}/review`, gameDetailSchema, "POST", upload),
     },
   });
   return hostedApi;
 };
 
 export const fetchGames = async (
-  username: string,
+  player: Player,
   filter: GamesFilter,
   offset: number,
 ): Promise<GamesPage> => {
-  const page = await httpGames(username, { ...filter, offset });
+  const page = await httpGames(player, { ...filter, offset });
   return isHosted() ? hosted().withJobs(page) : page;
 };
 
-export const fetchGame = (username: string, uuid: string): Promise<GameDetail> =>
-  isHosted() ? hosted().fetchGame(username, uuid) : httpGame(username, uuid);
+export const fetchGame = (player: Player, uuid: string): Promise<GameDetail> =>
+  isHosted() ? hosted().fetchGame(player, uuid) : httpGame(player, uuid);
 
 export const analyzeGame = (
-  username: string,
+  player: Player,
   uuid: string,
   deep: boolean,
 ): Promise<GameDetail> =>
   isHosted()
-    ? hosted().analyzeGame(username, uuid, deep)
+    ? hosted().analyzeGame(player, uuid, deep)
     : request(
-        `${gamePath(username, uuid)}/analyze${deep ? "?depth=deep" : ""}`,
+        `${gamePath(player, uuid)}/analyze${deep ? "?depth=deep" : ""}`,
         gameDetailSchema,
         "POST",
       );
 
-export const analyzeLatest = (username: string, last: number) =>
+export const analyzeLatest = (player: Player, last: number) =>
   isHosted()
-    ? hosted().analyzeLatest(username, last)
-    : request(`${player(username)}/analyze?last=${last}`, batchSchema, "POST");
+    ? hosted().analyzeLatest(player, last)
+    : request(`${playerPath(player)}/analyze?last=${last}`, batchSchema, "POST");
 
-export const syncGames = (username: string, force: boolean): Promise<SyncSummaryDto> =>
+export const syncGames = (player: Player, force: boolean): Promise<SyncSummaryDto> =>
   request(
-    `${player(username)}/sync${force ? "?force=true" : ""}`,
+    `${playerPath(player)}/sync${force ? "?force=true" : ""}`,
     syncSummarySchema,
     "POST",
   );
 
-export const fetchStats = (username: string): Promise<Stats> =>
-  request(`${player(username)}/stats`, statsSchema);
+export const fetchStats = (player: Player): Promise<Stats> =>
+  request(`${playerPath(player)}/stats`, statsSchema);
 
 export const evaluatePosition = (fen: string): Promise<PositionEvalDto> =>
   isHosted()

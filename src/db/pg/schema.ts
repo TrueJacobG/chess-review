@@ -15,6 +15,7 @@ export const games = pgTable(
   "games",
   {
     uuid: text("uuid").primaryKey(),
+    site: text("site").notNull().default("chesscom"),
     url: text("url").notNull(),
     playedAt: text("played_at").notNull(),
     timeControl: text("time_control").notNull(),
@@ -41,21 +42,23 @@ export const games = pgTable(
 export const syncedMonths = pgTable(
   "synced_months",
   {
+    site: text("site").notNull().default("chesscom"),
     player: text("player").notNull(),
     month: text("month").notNull(),
     fetchedAt: text("fetched_at").notNull(),
   },
-  (table) => [primaryKey({ columns: [table.player, table.month] })],
+  (table) => [primaryKey({ columns: [table.site, table.player, table.month] })],
 );
 
 export const devicePlayers = pgTable(
   "device_players",
   {
     deviceId: text("device_id").notNull(),
+    site: text("site").notNull().default("chesscom"),
     player: text("player").notNull(),
     seenAt: text("seen_at").notNull(),
   },
-  (table) => [primaryKey({ columns: [table.deviceId, table.player] })],
+  (table) => [primaryKey({ columns: [table.deviceId, table.site, table.player] })],
 );
 
 export const gameReviews = pgTable(

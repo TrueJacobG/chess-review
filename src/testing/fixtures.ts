@@ -29,6 +29,7 @@ export const rawGame = (overrides: Record<string, unknown> = {}) => ({
 
 export const game = (overrides: Partial<Game> = {}): Game => ({
   uuid: "00000000-0000-0000-0000-000000000100",
+  site: "chesscom",
   url: "https://www.chess.com/game/live/100",
   playedAt: "2023-11-14T22:13:20.000Z",
   timeControl: "600",

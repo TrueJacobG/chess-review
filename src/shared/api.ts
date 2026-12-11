@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { siteSchema } from "./player.ts";
 
 const scoreSchema = z.object({ kind: z.enum(["cp", "mate"]), value: z.number() });
 
@@ -88,7 +89,12 @@ export const gamesPageSchema = z.object({
 
 export const recentPlayersSchema = z.object({
   players: z.array(
-    z.object({ username: z.string(), games: z.number(), lastActiveAt: z.string() }),
+    z.object({
+      site: siteSchema,
+      username: z.string(),
+      games: z.number(),
+      lastActiveAt: z.string(),
+    }),
   ),
 });
 

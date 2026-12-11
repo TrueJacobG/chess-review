@@ -13,7 +13,7 @@ const now = () => new Date("2026-12-09T20:00:00.000Z");
 const setup = async (engine: Engine) => {
   const db = openDb(":memory:");
   const played = game({ pgn });
-  await createGameStore(db).saveMonth("opponent", "2024-01", [played], now());
+  await createGameStore(db).saveMonth({ site: "chesscom", username: "opponent" }, "2024-01", [played], now());
   const reviews = createReviewStore(db);
   return {
     reviews,

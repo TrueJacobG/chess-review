@@ -15,6 +15,13 @@
       "when": 1796936013682,
       "tag": "0001_clear_pyro",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796997932242,
+      "tag": "0002_typical_barracuda",
+      "breakpoints": true
     }
   ]
 }

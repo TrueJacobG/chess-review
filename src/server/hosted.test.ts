@@ -12,7 +12,7 @@ const pgn = '[Event "x"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0';
 const HOUR = 60 * 60 * 1000;
 const DEVICE_A = "0b5c1e2a-7d3f-4a8e-9c61-2f4d8b7a9e10";
 const DEVICE_B = "6a1f9c3e-2b7d-4e5a-8f90-1c3b5d7e9a24";
-const base = "/api/players/Player";
+const base = "/api/players/chesscom/Player";
 const uuid = game().uuid;
 
 const clock = () => {
@@ -40,7 +40,7 @@ const build = async (mode: "hosted" | "local" = "hosted", proxySecret?: string) 
   const time = clock();
   const db = openDb(":memory:");
   const games = createGameStore(db);
-  await games.saveMonth("player", "2023-11", [game({ pgn })], time.now());
+  await games.saveMonth({ site: "chesscom", username: "player" }, "2023-11", [game({ pgn })], time.now());
   const ids = [DEVICE_A, DEVICE_B];
   const app = createApp({
     games,
@@ -224,7 +224,7 @@ describe("hosted review upload", () => {
 
     const response = await app.inject({
       method: "POST",
-      url: `/api/players/Someone/games/${uuid}/review`,
+      url: `/api/players/chesscom/Someone/games/${uuid}/review`,
       headers: { ...cookieOf(DEVICE_A), "content-type": "application/json" },
       payload: JSON.stringify(upload()),
     });

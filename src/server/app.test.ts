@@ -25,7 +25,7 @@ const build = async (options: { engine?: EngineError; syncError?: "not-found" } 
   const db = openDb(":memory:");
   const games = createGameStore(db);
   await games.saveMonth(
-    "player",
+    { site: "chesscom", username: "player" },
     "2023-11",
     [game({ pgn }), game({ uuid: "newer", playedAt: "2024-02-01T00:00:00.000Z", pgn })],
     now(),
@@ -39,7 +39,7 @@ const build = async (options: { engine?: EngineError; syncError?: "not-found" } 
     engine,
     depth: 18,
     now,
-    sync: async (username) => {
+    sync: async ({ username }) => {
       synced.push(username);
       return options.syncError
         ? err(options.syncError)
@@ -51,7 +51,7 @@ const build = async (options: { engine?: EngineError; syncError?: "not-found" } 
 
 type TestApp = Awaited<ReturnType<typeof build>>["app"];
 
-const base = "/api/players/Player";
+const base = "/api/players/chesscom/Player";
 
 describe("api", () => {
   let app: TestApp;
@@ -207,7 +207,7 @@ describe("players api", () => {
     const response = await app.inject({ method: "GET", url: "/api/players" });
 
     expect(response.json()).toEqual({
-      players: [{ username: "Player", games: 2, lastActiveAt: now().toISOString() }],
+      players: [{ site: "chesscom", username: "Player", games: 2, lastActiveAt: now().toISOString() }],
     });
     await app.close();
   });
@@ -240,7 +240,7 @@ describe("players api", () => {
   it("rejects an invalid username", async () => {
     const { app } = await build();
 
-    const response = await app.inject({ method: "GET", url: "/api/players/a/games" });
+    const response = await app.inject({ method: "GET", url: "/api/players/chesscom/a/games" });
 
     expect(response.statusCode).toBe(400);
     expect(response.json()).toMatchObject({ type: "urn:chess-review:invalid-username" });
@@ -252,7 +252,7 @@ describe("players api", () => {
 
     const response = await app.inject({
       method: "GET",
-      url: `/api/players/someone/games/${game().uuid}`,
+      url: `/api/players/chesscom/someone/games/${game().uuid}`,
     });
 
     expect(response.statusCode).toBe(404);

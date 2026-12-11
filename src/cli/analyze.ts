@@ -39,11 +39,11 @@ const label = (game: Game, username: string) => {
 
 const analyzeStored = async (
   stores: Stores,
-  { config, values, username }: Cli,
+  { config, values, username, player }: Cli,
   last: number,
 ): Promise<number> => {
   const { engine: engineConfig } = config;
-  const games = await stores.games.listGames(username);
+  const games = await stores.games.listGames(player);
   if (games.length === 0) {
     console.error("error: no games stored yet, run `chess-review sync` first");
     return 1;
