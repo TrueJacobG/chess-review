@@ -8,7 +8,8 @@ import { parseCli } from "./shared.ts";
 export const runStats = async (args: string[]): Promise<number> => {
   const cli = parseCli(args);
   if (!cli.ok) return cli.error;
-  const { username, player } = cli.value;
+  const { player } = cli.value;
+  const { username } = player;
   const stores = await openStores(cli.value.config);
   try {
     const games = await stores.games.listGames(player);

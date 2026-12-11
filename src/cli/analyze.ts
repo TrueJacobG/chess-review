@@ -39,7 +39,7 @@ const label = (game: Game, username: string) => {
 
 const analyzeStored = async (
   stores: Stores,
-  { config, values, username, player }: Cli,
+  { config, values, player }: Cli,
   last: number,
 ): Promise<number> => {
   const { engine: engineConfig } = config;
@@ -87,7 +87,7 @@ const analyzeStored = async (
     depth: engineConfig.depth,
   };
   for (const [index, game] of selected.entries()) {
-    const heading = `[${index + 1}/${selected.length}] ${label(game, username)}`;
+    const heading = `[${index + 1}/${selected.length}] ${label(game, player.username)}`;
     const result = await analyzeAndStore(deps, game, (done, total) => {
       if (process.stdout.isTTY) {
         process.stdout.write(`\r${heading}  position ${done}/${total}`);
@@ -99,7 +99,7 @@ const analyzeStored = async (
       engine.close();
       return 1;
     }
-    const color = colorOf(game, username) ?? "w";
+    const color = colorOf(game, player.username) ?? "w";
     const { moves, accuracy } = result.value;
     const mine = accuracy[color === "w" ? "white" : "black"];
     const theirs = accuracy[color === "w" ? "black" : "white"];

@@ -56,8 +56,11 @@ export type AppDeps = {
 type PlayerParams = { Params: { site: string; username: string } };
 type GameParams = { Params: { site: string; username: string; uuid: string } };
 
-const playerOf = ({ site, username }: { site: string; username: string }) =>
-  isSite(site) ? parsePlayer(username, site) : null;
+const playerOf = ({ site, username }: { site: string; username: string }) => {
+  if (!isSite(site)) return null;
+  const player = parsePlayer(username, site);
+  return player?.site === site ? player : null;
+};
 
 const RECENT_PLAYERS = 20;
 const QUICK_DEPTH = 12;
@@ -128,9 +131,9 @@ export const createApp = (deps: AppDeps) => {
   const invalidUsername = (reply: FastifyReply) =>
     problem(reply, 400, "invalid-username", "Not a valid username");
 
-  const findGame = async (username: string, uuid: string): Promise<Game | null> => {
+  const findGame = async (player: Player, uuid: string): Promise<Game | null> => {
     const game = await deps.games.getGame(uuid);
-    return game && colorOf(game, username) ? game : null;
+    return game?.site === player.site && colorOf(game, player.username) ? game : null;
   };
 
   const detailOf = async (
@@ -207,7 +210,7 @@ export const createApp = (deps: AppDeps) => {
       const player = playerOf(request.params);
       if (!player) return invalidUsername(reply);
       const { username } = player;
-      const game = await findGame(username, request.params.uuid);
+      const game = await findGame(player, request.params.uuid);
       const detail = game ? await detailOf(game, username, request.deviceId) : null;
       if (!detail) return problem(reply, 404, "game-not-found", "Game not found");
       return detail;
@@ -221,7 +224,7 @@ export const createApp = (deps: AppDeps) => {
         const player = playerOf(request.params);
         if (!player) return invalidUsername(reply);
         const { username } = player;
-        const game = await findGame(username, request.params.uuid);
+        const game = await findGame(player, request.params.uuid);
         if (!game) return problem(reply, 404, "game-not-found", "Game not found");
         const depth = request.query.depth === "deep" ? depths.deep : depths.quick;
         const reviewedDepth =
@@ -263,7 +266,7 @@ export const createApp = (deps: AppDeps) => {
         const { username } = player;
         const body = reviewUploadSchema.safeParse(request.body);
         if (!body.success) return invalidReview(reply);
-        const game = await findGame(username, request.params.uuid);
+        const game = await findGame(player, request.params.uuid);
         if (!game) return problem(reply, 404, "game-not-found", "Game not found");
         const review = reviewFromEvals(game.pgn, body.data.positions);
         if (!review.ok) return invalidReview(reply);

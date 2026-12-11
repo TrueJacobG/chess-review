@@ -1,6 +1,6 @@
 import { availableParallelism } from "node:os";
 import { err, ok, type Result } from "./result.ts";
-import { extractUsername, isUsername } from "./shared/username.ts";
+import { parsePlayer } from "./shared/player.ts";
 
 const VERSION = "0.1.0";
 const REPO_URL = "https://github.com/TrueJacobG/chess-review";
@@ -125,12 +125,13 @@ export const loadConfig = ({
   cpuCount = availableParallelism(),
 }: Input): Result<Config, string[]> => {
   const rawUsername = clean(flags.username) ?? clean(env.CHESS_REVIEW_USERNAME);
-  const username = rawUsername === undefined ? null : extractUsername(rawUsername);
-  if (username !== null && !isUsername(username)) {
+  const player = rawUsername === undefined ? null : parsePlayer(rawUsername, "chesscom");
+  if (rawUsername !== undefined && player?.site !== "chesscom") {
     return err([
-      `username "${username}" is not a valid chess.com username (3-25 letters, digits, "_" or "-")`,
+      `username "${rawUsername}" is not a valid chess.com username (3-25 letters, digits, "_" or "-")`,
     ]);
   }
+  const username = player?.username ?? null;
 
   const depth = integer({
     name: "depth",
@@ -192,7 +193,7 @@ export const loadConfig = ({
     mode: mode.value,
     host: host.value,
     proxySecret: proxySecret.value,
-    username: username?.toLowerCase() ?? null,
+    username,
     dbPath: clean(flags.db) ?? clean(env.CHESS_REVIEW_DB) ?? "data/chess-review.db",
     databaseUrl: database.value,
     userAgent: userAgent(clean(flags.contact) ?? clean(env.CHESS_REVIEW_CONTACT)),
