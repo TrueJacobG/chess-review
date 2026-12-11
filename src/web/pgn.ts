@@ -26,6 +26,16 @@ export const storedHeaders = (player: Player, game: Game): Record<string, string
   };
 };
 
+const safe = (value: string | undefined) => (value ?? "").replace(/[^\w.-]+/g, "_");
+
+export const pgnFileName = (headers: Record<string, string>) =>
+  `${
+    [headers.White, headers.Black, headers.Date]
+      .map(safe)
+      .filter((part) => part !== "")
+      .join("-") || "game"
+  }.pgn`;
+
 export const pgnHref = (headers: Record<string, string>, review: Review) =>
   `data:application/x-chess-pgn;charset=utf-8,${encodeURIComponent(
     annotatePgn({

@@ -9,7 +9,7 @@ import { ReviewView } from "../components/ReviewView.tsx";
 import { Button, buttonClass, Card, cx, Shell } from "../components/ui.tsx";
 import { EXPLORE_DEPTH } from "../hostedApi.ts";
 import { type PasteError, pastedSummary, readPgn, reviewPasted } from "../paste.ts";
-import { pgnHref } from "../pgn.ts";
+import { pgnFileName, pgnHref } from "../pgn.ts";
 import { describeError } from "../queries.ts";
 import { t } from "../strings.ts";
 
@@ -100,7 +100,7 @@ const Result = ({
       </h1>
       <a
         href={pgnHref(game.headers, review)}
-        download="game.pgn"
+        download={pgnFileName(game.headers)}
         className={buttonClass()}
         data-testid="pgn-download"
       >
