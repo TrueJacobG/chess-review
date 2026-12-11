@@ -123,6 +123,14 @@ describe("hosted mode", () => {
     expect(theirs.json().players).toEqual([]);
   });
 
+  it("sets no cookie on static files, so a shared cache never hands out a device", async () => {
+    const { app } = await open();
+
+    const response = await app.inject({ url: "/engine/stockfish-19.js" });
+
+    expect(response.headers["set-cookie"]).toBeUndefined();
+  });
+
   it("sets no cookie in local mode", async () => {
     const { app } = await open("local");
 

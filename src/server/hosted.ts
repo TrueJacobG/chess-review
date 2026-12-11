@@ -66,10 +66,10 @@ export const registerHosted = (
     if (proxySecret !== null && !hasSecret(request, proxySecret)) {
       return sendProblem(reply, 403, "forbidden", "Use the public address of this site");
     }
+    if (!request.url.startsWith("/api/")) return;
     const known = deviceFromCookie(request.headers.cookie);
     request.deviceId = known ?? newDeviceId();
     if (!known) reply.header("set-cookie", deviceCookie(request.deviceId));
-    if (!request.url.startsWith("/api/")) return;
     if (!limiters[bucketOf(request)].take(clientAddress(request, proxySecret !== null))) {
       return sendProblem(
         reply,
