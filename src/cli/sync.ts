@@ -53,6 +53,6 @@ export const runSync = async (args: string[]): Promise<number> => {
   console.log(
     `Done: ${monthsFetched} months, ${gamesStored} games saved, ${gamesSkipped} non-standard games skipped.`,
   );
-  console.log(`Total in database: ${store.listGames(username).length} games.`);
+  console.log(`Total in database: ${(await store.listGames(username)).length} games.`);
   return 0;
 };

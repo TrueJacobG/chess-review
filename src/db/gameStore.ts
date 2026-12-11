@@ -10,11 +10,11 @@ export type RecentPlayer = {
 };
 
 export type GameStore = {
-  saveMonth(player: string, month: string, games: Game[], fetchedAt: Date): void;
-  listGames(username: string): Game[];
-  getGame(uuid: string): Game | null;
-  syncedMonths(player: string): Map<string, Date>;
-  recentPlayers(limit: number): RecentPlayer[];
+  saveMonth(player: string, month: string, games: Game[], fetchedAt: Date): Promise<void>;
+  listGames(username: string): Promise<Game[]>;
+  getGame(uuid: string): Promise<Game | null>;
+  syncedMonths(player: string): Promise<Map<string, Date>>;
+  recentPlayers(limit: number): Promise<RecentPlayer[]>;
 };
 
 type PlayerRow = {
@@ -83,7 +83,7 @@ const toRecent = (row: PlayerRow): RecentPlayer => ({
 });
 
 export const createGameStore = (db: Db): GameStore => ({
-  saveMonth: (player, month, monthGames, fetchedAt) => {
+  saveMonth: async (player, month, monthGames, fetchedAt) => {
     db.transaction((tx) => {
       for (const game of monthGames) {
         const row = toRow(game);
@@ -103,7 +103,7 @@ export const createGameStore = (db: Db): GameStore => ({
     });
   },
 
-  listGames: (username) => {
+  listGames: async (username) => {
     const key = username.toLowerCase();
     return db
       .select()
@@ -119,12 +119,12 @@ export const createGameStore = (db: Db): GameStore => ({
       .map(fromRow);
   },
 
-  getGame: (uuid) => {
+  getGame: async (uuid) => {
     const row = db.select().from(games).where(eq(games.uuid, uuid)).get();
     return row ? fromRow(row) : null;
   },
 
-  recentPlayers: (limit) => {
+  recentPlayers: async (limit) => {
     const plays = (alias: string) =>
       sql.raw(
         `(lower(${alias}.white_username) = sm.player or lower(${alias}.black_username) = sm.player)`,
@@ -148,7 +148,7 @@ export const createGameStore = (db: Db): GameStore => ({
       .slice(0, limit);
   },
 
-  syncedMonths: (player) =>
+  syncedMonths: async (player) =>
     new Map(
       db
         .select()

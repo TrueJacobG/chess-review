@@ -10,10 +10,10 @@ import { analyzeAndStore } from "./analyzeAndStore.ts";
 const pgn = '[Event "x"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0';
 const now = () => new Date("2026-12-09T20:00:00.000Z");
 
-const setup = (engine: Engine) => {
+const setup = async (engine: Engine) => {
   const db = openDb(":memory:");
   const played = game({ pgn });
-  createGameStore(db).saveMonth("opponent", "2024-01", [played], now());
+  await createGameStore(db).saveMonth("opponent", "2024-01", [played], now());
   const reviews = createReviewStore(db);
   return { reviews, played, deps: { engine, reviews, now, depth: 18 } };
 };
@@ -29,12 +29,12 @@ const steadyEngine: Engine = {
 
 describe("analyzeAndStore", () => {
   it("saves the review with the engine name and depth", async () => {
-    const { reviews, played, deps } = setup(steadyEngine);
+    const { reviews, played, deps } = await setup(steadyEngine);
 
     const result = await analyzeAndStore(deps, played);
 
     expect(result.ok).toBe(true);
-    expect(reviews.getReview(played.uuid)).toMatchObject({
+    expect(await reviews.getReview(played.uuid)).toMatchObject({
       engine: "Fake 1",
       depth: 18,
       analyzedAt: now(),
@@ -46,11 +46,11 @@ describe("analyzeAndStore", () => {
       ...steadyEngine,
       analyze: async () => err("engine-crashed"),
     };
-    const { reviews, played, deps } = setup(failing);
+    const { reviews, played, deps } = await setup(failing);
 
     const result = await analyzeAndStore(deps, played);
 
     expect(result).toEqual({ ok: false, error: "engine-crashed" });
-    expect(reviews.getReview(played.uuid)).toBeNull();
+    expect(await reviews.getReview(played.uuid)).toBeNull();
   });
 });
