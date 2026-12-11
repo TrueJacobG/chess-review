@@ -2,6 +2,7 @@ import { screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
+import { setMode } from "../mode.ts";
 import { renderApp } from "../testing/render.tsx";
 import { server } from "../testing/server.ts";
 
@@ -85,5 +86,34 @@ describe("home page", () => {
     renderApp();
 
     expect(await screen.findByTestId("no-recent")).toBeInTheDocument();
+  });
+
+  it("explains what a review gives you", async () => {
+    server.use(recents([]));
+    renderApp();
+
+    expect(await screen.findAllByTestId("home-feature")).toHaveLength(3);
+  });
+
+  it("says where the engine runs and links the source", async () => {
+    server.use(recents([]));
+    setMode("hosted");
+    renderApp();
+
+    expect(await screen.findByTestId("footer-engine")).toHaveTextContent(
+      "Stockfish runs in your browser",
+    );
+    expect(screen.getByTestId("footer-source")).toHaveAttribute(
+      "href",
+      "https://github.com/TrueJacobG/chess-review",
+    );
+    setMode("local");
+  });
+
+  it("shows the logo in the top bar", async () => {
+    server.use(recents([]));
+    renderApp();
+
+    expect(await screen.findByTestId("logo")).toHaveAttribute("src", "/favicon.svg");
   });
 });

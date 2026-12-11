@@ -1,13 +1,14 @@
 import type { ComponentProps, ReactNode } from "react";
 import { Link } from "react-router";
 import { useEngineDownload } from "../engine/download.ts";
+import { isHosted } from "../mode.ts";
 import { t } from "../strings.ts";
 
 export const cx = (...classes: (string | false | null | undefined)[]) =>
   classes.filter(Boolean).join(" ");
 
 const BUTTON = {
-  primary: "bg-accent text-white hover:opacity-90 border-transparent",
+  primary: "bg-accent text-on-accent hover:opacity-90 border-transparent",
   default: "bg-surface hover:bg-subtle border-line",
   ghost: "bg-transparent hover:bg-subtle border-transparent",
 };
@@ -61,11 +62,16 @@ export const Shell = ({
   crumbs?: Crumb[];
   children: ReactNode;
 }) => (
-  <div className="min-h-dvh">
-    <header className="border-b border-line bg-surface/70 backdrop-blur">
+  <div className="flex min-h-dvh flex-col">
+    <header className="sticky top-0 z-10 border-b border-line bg-surface/80 backdrop-blur">
       <nav className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 text-sm">
-        <Link to="/" className="font-semibold tracking-tight" data-testid="home">
-          chess-review
+        <Link
+          to="/"
+          className="flex items-center gap-2 font-semibold tracking-tight"
+          data-testid="home"
+        >
+          <img src="/favicon.svg" alt="" className="size-6" data-testid="logo" />
+          {t.appName}
         </Link>
         {crumbs.map((crumb) => (
           <span key={crumb.label} className="flex items-center gap-2 text-muted">
@@ -82,8 +88,28 @@ export const Shell = ({
       </nav>
     </header>
     <EngineDownload />
-    <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
+    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
+    <Footer />
   </div>
+);
+
+const SOURCE_URL = "https://github.com/TrueJacobG/chess-review";
+
+const Footer = () => (
+  <footer className="border-t border-line">
+    <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-6 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
+      <p data-testid="footer-engine">{isHosted() ? t.footerHosted : t.footerLocal}</p>
+      <a
+        href={SOURCE_URL}
+        target="_blank"
+        rel="noreferrer"
+        className="font-medium hover:text-fg"
+        data-testid="footer-source"
+      >
+        {t.sourceLink}
+      </a>
+    </div>
+  </footer>
 );
 
 const TONE = {
