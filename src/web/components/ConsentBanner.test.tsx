@@ -129,6 +129,7 @@ describe("pageOf", () => {
     ["/paste", "paste"],
     ["/p/chesscom/someone", "player"],
     ["/p/lichess/someone/stats", "stats"],
+    ["/p/chesscom/someone/puzzles", "puzzles"],
     ["/p/chesscom/someone/games/abc", "review"],
   ])("files %s under %s", (pathname, page) => {
     expect(pageOf(pathname)).toBe(page);

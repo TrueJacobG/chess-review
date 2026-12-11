@@ -30,6 +30,7 @@ import {
 import { isSite, type Player, parsePlayer } from "../shared/player.ts";
 import { computeStats } from "../stats/computeStats.ts";
 import { loadReviews } from "../stats/loadReviews.ts";
+import { puzzlesFrom } from "../stats/puzzles.ts";
 import type { ClientError } from "../sync/source.ts";
 import { buildHistory, pageOf } from "./history.ts";
 import { type HostedDeps, registerHosted } from "./hosted.ts";
@@ -67,6 +68,7 @@ const RECENT_PLAYERS = 20;
 const QUICK_DEPTH = 12;
 const EXPLORE_DEPTH = 14;
 const BATCH_MAX = 50;
+const MAX_PUZZLES = 100;
 const SYNC_INTERVAL_MS = 10 * 60 * 1000;
 const BODY_LIMIT = 1024 * 1024;
 
@@ -302,6 +304,19 @@ export const createApp = (deps: AppDeps) => {
     const reviews = await loadReviews(games, deps.reviews, request.deviceId);
     return computeStats({ username, games, reviews });
   });
+
+  app.get<PlayerParams>(
+    "/api/players/:site/:username/puzzles",
+    async (request, reply) => {
+      const player = playerOf(request.params);
+      if (!player) return invalidUsername(reply);
+      const games = await deps.games.listGames(player);
+      const reviews = await loadReviews(games, deps.reviews, request.deviceId);
+      return {
+        puzzles: puzzlesFrom(games, reviews, player.username).slice(0, MAX_PUZZLES),
+      };
+    },
+  );
 
   app.post<PlayerParams & { Querystring: { force?: string } }>(
     "/api/players/:site/:username/sync",

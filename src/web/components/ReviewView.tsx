@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Classification, GameDetail, MoveReviewDto } from "../../shared/api.ts";
 import { track } from "../analytics.ts";
-import { type LineStep, playLine, squaresOf } from "../chess.ts";
+import { type LineStep, playLine, sideToMove } from "../chess.ts";
 import {
   currentFen,
   type Explore,
@@ -16,7 +16,7 @@ import { usePositionEval } from "../queries.ts";
 import { t } from "../strings.ts";
 import { useKeys } from "../useKeys.ts";
 import { BoardControls } from "./BoardControls.tsx";
-import { type Arrow, BoardPanel } from "./BoardPanel.tsx";
+import { ARROW, type Arrow, arrowOf, BoardPanel } from "./BoardPanel.tsx";
 import { EvalGraph } from "./EvalGraph.tsx";
 import { ExplorePanel } from "./ExplorePanel.tsx";
 import { MoveInsight } from "./MoveInsight.tsx";
@@ -28,20 +28,6 @@ type LineMode = { ply: number; index: number };
 
 const CLASSES: Classification[] = ["best", "good", "inaccuracy", "mistake", "blunder"];
 const ERRORS = new Set<Classification>(["inaccuracy", "mistake", "blunder"]);
-const ARROW = {
-  played: "rgba(79, 70, 229, 0.8)",
-  best: "rgba(22, 163, 74, 0.85)",
-  line: "rgba(22, 163, 74, 0.85)",
-};
-
-const arrowOf = (uci: string, color: string): Arrow => {
-  const { from, to } = squaresOf(uci);
-  return { startSquare: from, endSquare: to, color };
-};
-
-const sideToMove = (fen: string | undefined): "w" | "b" | null =>
-  fen?.split(" ")[1] === "b" ? "b" : fen ? "w" : null;
-
 const clamp = (value: number, max: number) => Math.min(max, Math.max(0, value));
 
 const moveArrows = (move: MoveReviewDto | undefined): Arrow[] => {

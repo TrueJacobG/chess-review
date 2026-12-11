@@ -6,6 +6,7 @@ import { ConsentBanner } from "./components/ConsentBanner.tsx";
 import { HomePage } from "./pages/HomePage.tsx";
 import { PastePage } from "./pages/PastePage.tsx";
 import { PlayerPage } from "./pages/PlayerPage.tsx";
+import { PuzzlesPage } from "./pages/PuzzlesPage.tsx";
 import { ReviewPage } from "./pages/ReviewPage.tsx";
 import { StatsPage } from "./pages/StatsPage.tsx";
 
@@ -38,6 +39,11 @@ export const AppRoutes = () => {
             key={`${site}-stats`}
             path={`/p/${site}/:username/stats`}
             element={<StatsPage site={site} />}
+          />,
+          <Route
+            key={`${site}-puzzles`}
+            path={`/p/${site}/:username/puzzles`}
+            element={<PuzzlesPage site={site} />}
           />,
           <Route
             key={`${site}-game`}

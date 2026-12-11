@@ -142,6 +142,22 @@ export const t = {
   goToMove: (ply: number) => `Go to move ${ply}`,
   review: "Review",
   statsLink: "Stats",
+  puzzlesLink: "Puzzles",
+  puzzlesTitle: (username: string) => `Puzzles from ${username}'s games`,
+  puzzlesIntro:
+    "Positions where you made a mistake or a blunder. Find the move Stockfish preferred.",
+  noPuzzles:
+    "No puzzles yet. They come from mistakes in analyzed games, so analyze a few first.",
+  puzzleCount: (index: number, total: number) => `Puzzle ${index} of ${total}`,
+  puzzlePrompt: (san: string, opponent: string) =>
+    `You played ${san} against ${opponent}. Find a better move.`,
+  puzzleSolved: "Correct. That is the engine's move.",
+  puzzleWrong: "Not this one. Try again.",
+  puzzleAnswer: "The engine's move is shown on the board.",
+  showAnswer: "Show answer",
+  nextPuzzle: "Next puzzle",
+  puzzlesDone: "That was the last one. Analyze more games for new puzzles.",
+  openGame: "Open the game",
   statsTitle: (username: string) => `Stats for ${username}`,
   totalsLine: (games: number, analyzed: number) =>
     `${games} games, ${analyzed} analyzed. Move-level stats use the analyzed games only.`,

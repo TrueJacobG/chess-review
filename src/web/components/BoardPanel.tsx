@@ -1,7 +1,19 @@
 import type { ReactNode } from "react";
 import { Chessboard } from "react-chessboard";
+import { squaresOf } from "../chess.ts";
 
 export type Arrow = { startSquare: string; endSquare: string; color: string };
+
+export const ARROW = {
+  played: "rgba(79, 70, 229, 0.8)",
+  best: "rgba(22, 163, 74, 0.85)",
+  line: "rgba(22, 163, 74, 0.85)",
+};
+
+export const arrowOf = (uci: string, color: string): Arrow => {
+  const { from, to } = squaresOf(uci);
+  return { startSquare: from, endSquare: to, color };
+};
 
 type Props = {
   fen: string | undefined;

@@ -40,7 +40,7 @@ src/
 ├── db/         Drizzle schemas (SQLite, pg/ for Postgres), openStores, gameStore, reviewStore, storeContract
 ├── engine/     UCI wrapper: Transport (injectable) -> Engine, parseInfo, spawnTransport, engineProvider
 ├── analysis/   win percent, classification, accuracy, parseGame, reviewGame, analyzeGame, analyzeAndStore, analysisQueue, reviewFromEvals
-├── stats/      computeStats (pure), opening family, phase, formatStats, loadReviews
+├── stats/      computeStats (pure), puzzlesFrom (pure), opening family, phase, formatStats, loadReviews
 ├── server/     createApp(deps): Fastify routes per player, history paging, sync scheduler, hosted mode (cookies, limits, usage events)
 ├── shared/     Zod schemas for API responses and username parsing, shared by server and web
 ├── cli/        main.ts dispatches sync | analyze | stats | serve; shared flag parsing

@@ -146,6 +146,18 @@ export const reviewUploadSchema = z.object({
   positions: z.array(engineLineSchema.nullable()).min(1).max(1200),
 });
 
+export const puzzleSchema = z.object({
+  gameUuid: z.string(),
+  ply: z.number().int().positive(),
+  fen: z.string(),
+  playedSan: z.string(),
+  bestUci: z.string(),
+  classification: z.enum(["mistake", "blunder"]),
+  opponent: z.string(),
+});
+
+export const puzzlesSchema = z.object({ puzzles: z.array(puzzleSchema) });
+
 export const appConfigSchema = z.object({ mode: z.enum(["local", "hosted"]) });
 
 export const usageEventSchema = z.strictObject({
@@ -157,7 +169,7 @@ export const usageEventSchema = z.strictObject({
     "explore",
     "paste_review",
   ]),
-  page: z.enum(["home", "paste", "player", "stats", "review"]),
+  page: z.enum(["home", "paste", "player", "stats", "puzzles", "review"]),
 });
 
 export const syncSummarySchema = z.object({
@@ -222,4 +234,5 @@ export type PositionEvalDto = z.infer<typeof positionEvalSchema>;
 export type EngineLineDto = z.infer<typeof engineLineSchema>;
 export type ReviewUpload = z.infer<typeof reviewUploadSchema>;
 export type AppConfig = z.infer<typeof appConfigSchema>;
+export type Puzzle = z.infer<typeof puzzleSchema>;
 export type UsageEvent = z.infer<typeof usageEventSchema>;

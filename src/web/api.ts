@@ -7,8 +7,10 @@ import {
   gameDetailSchema,
   gamesPageSchema,
   type PositionEvalDto,
+  type Puzzle,
   positionEvalSchema,
   problemSchema,
+  puzzlesSchema,
   type RecentPlayers,
   recentPlayersSchema,
   type Stats,
@@ -125,6 +127,9 @@ export const syncGames = (player: Player, force: boolean): Promise<SyncSummaryDt
 
 export const fetchStats = (player: Player): Promise<Stats> =>
   request(`${playerPath(player)}/stats`, statsSchema);
+
+export const fetchPuzzles = (player: Player): Promise<Puzzle[]> =>
+  request(`${playerPath(player)}/puzzles`, puzzlesSchema).then(({ puzzles }) => puzzles);
 
 export const evaluatePosition = (fen: string): Promise<PositionEvalDto> =>
   isHosted()

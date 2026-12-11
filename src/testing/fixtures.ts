@@ -1,3 +1,4 @@
+import type { MoveReview } from "../analysis/types.ts";
 import type { Game } from "../chesscom/game.ts";
 import { err, ok } from "../result.ts";
 import type { ClientError, GameSource } from "../sync/source.ts";
@@ -74,3 +75,25 @@ export const fakeClient = (
   };
   return { client, calls };
 };
+
+const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
+export const moveOf = (overrides: Partial<MoveReview> = {}): MoveReview => ({
+  ply: 1,
+  color: "w",
+  san: "e4",
+  uci: "e2e4",
+  fenBefore: START,
+  fenAfter: START,
+  clockSeconds: null,
+  scoreBefore: { kind: "cp", value: 0 },
+  scoreAfter: { kind: "cp", value: 0 },
+  whiteWinBefore: 50,
+  whiteWinAfter: 50,
+  bestUci: null,
+  bestPv: [],
+  winDrop: 0,
+  accuracy: 100,
+  classification: "best",
+  ...overrides,
+});
