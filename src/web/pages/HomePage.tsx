@@ -108,6 +108,13 @@ export const HomePage = () => {
             {t.invalidUsername}
           </p>
         )}
+        <Link
+          to={paths.paste}
+          className="mt-3 inline-block text-sm text-muted hover:text-fg"
+          data-testid="paste-link"
+        >
+          {t.pasteLink}
+        </Link>
         <h2 className="mt-12 mb-3 text-xs font-medium tracking-wide text-muted uppercase">
           {t.recentTitle}
         </h2>
