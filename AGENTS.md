@@ -98,4 +98,4 @@ Dependency direction: `cli` and `server` depend on everything below them. `analy
 
 - Branch `<type>/<topic>`, Conventional Commits, imperative subject, the why in the body. Stage explicit paths.
 - Pull requests use Summary, Evidence and Merge Danger sections. Keep the text plain and short.
-- Don't push to `main`, don't force-push shared branches, and don't merge your own pull request unless the user says so.
+- Don't push to `main`, don't force-push shared branches, and merge your own pull request only as the global merge rule allows.
